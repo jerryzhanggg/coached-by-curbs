@@ -48,7 +48,6 @@ export default function SolarHome() {
   const labels = useRef<HTMLDivElement>(null)
   const scene = useRef<SpaceScene | null>(null)
   const [sel, setSel] = useState<BodyKey | null>(null)
-  const [pose, setPose] = useState<string | null>(null)
   const { data } = useData(load)
 
   useEffect(() => {
@@ -58,7 +57,6 @@ export default function SolarHome() {
       labels: labels.current,
       logoUrl: wordmark,
       onSelect: (k) => setSel(k),
-      onPose: (name) => setPose(name),
     })
     scene.current = s
     return () => {
@@ -70,12 +68,6 @@ export default function SolarHome() {
   useEffect(() => {
     scene.current?.select(sel)
   }, [sel])
-
-  useEffect(() => {
-    if (!pose) return
-    const t = setTimeout(() => setPose(null), 2200)
-    return () => clearTimeout(t)
-  }, [pose])
 
   const weeks = data ? buildWeeks(data.logs) : []
   const latest = weeks.filter((w) => w.complete).at(-1) ?? null
@@ -104,21 +96,6 @@ export default function SolarHome() {
               <span className="hidden sm:inline">Tap a planet · tap the black hole for today</span>
               <span className="sm:hidden">Tap a planet or the black hole</span>
             </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Constellation pose callout */}
-      <AnimatePresence>
-        {pose && (
-          <motion.div
-            key={pose}
-            className="pointer-events-none fixed left-4 top-[calc(env(safe-area-inset-top)+140px)] z-10 font-display text-xs font-bold tracking-[0.3em] text-chrome lg:left-72 lg:top-28"
-            initial={{ opacity: 0, x: -10 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0 }}
-          >
-            ✦ {pose.toUpperCase()}
           </motion.div>
         )}
       </AnimatePresence>

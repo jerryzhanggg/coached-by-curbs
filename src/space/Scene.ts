@@ -4,7 +4,6 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
-import { ParticleBody, POSES } from './Figure'
 
 export type BodyKey = 'ship' | 'log' | 'progress' | 'lifts' | 'training' | 'meals' | 'targets'
 
@@ -142,7 +141,6 @@ export type SceneOptions = {
   labels: HTMLElement
   logoUrl: string
   onSelect: (key: BodyKey | null) => void
-  onPose: (name: string) => void
 }
 
 export class SpaceScene {
@@ -167,19 +165,8 @@ export class SpaceScene {
   private infall!: { pts: THREE.Points; r: Float32Array; a: Float32Array; y: Float32Array }
   private waves: { w: THREE.Mesh; t: number; r: number }[] = []
 
-  private figure = new THREE.Group()
-  private figStars!: THREE.Points
-  private body!: ParticleBody
-  private figHit!: THREE.Mesh
-  private figPos: number[][] = POSES[0].j.map((v) => [...v])
-  private poseIdx = 0
-  private poseFrom: number[][] = POSES[0].j.map((v) => [...v])
-  private poseT = 1
-  private poseHold = 0
-  private figFlash = 0
-
   private current: BodyKey | null = null
-  private hover: BodyKey | 'figure' | null = null
+  private hover: BodyKey | null = null
   private home = new THREE.Vector3(0, 13, 36)
   private fit = 1
   private target = new THREE.Vector3()
@@ -215,7 +202,6 @@ export class SpaceScene {
     this.buildStars()
     this.buildShip()
     this.buildPlanets()
-    ;[this.figStars, this.figHit] = this.buildFigure()
     this.shipLabel = this.makeLabel('BLACK HOLE · TODAY')
 
     this.composer = new EffectComposer(this.renderer)
@@ -396,22 +382,6 @@ export class SpaceScene {
     })
   }
 
-  /** The galactic bodybuilder (see Figure.ts), floating behind the system. */
-  private buildFigure(): [THREE.Points, THREE.Mesh] {
-    const fig = this.figure
-    fig.position.set(this.phone ? 0 : 34, this.phone ? 9 : -10, this.phone ? -75 : -70)
-    fig.scale.setScalar(this.phone ? 1.9 : 2.2)
-    this.body = new ParticleBody(this.phone ? 0.5 : 1)
-    const hit = new THREE.Mesh(new THREE.PlaneGeometry(13, 21), new THREE.MeshBasicMaterial({ visible: false }))
-    hit.position.y = 2.4
-    const halo = glowSprite('#18664e', 30, 0.28)
-    halo.material.fog = false
-    halo.position.y = 2.4
-    fig.add(halo, this.body.points, hit)
-    this.scene.add(fig)
-    return [this.body.points, hit]
-  }
-
   private makeLabel(text: string) {
     const d = document.createElement('div')
     d.className = 'space-label'
@@ -431,14 +401,6 @@ export class SpaceScene {
     if (key === 'ship') this.shock(this.shipHits[0], '#9ff0cf', 3.2)
   }
 
-  nextPose() {
-    this.poseFrom = this.figPos.map((v) => [...v])
-    this.poseIdx = (this.poseIdx + 1) % POSES.length
-    this.poseT = 0
-    this.poseHold = 0
-    this.opts.onPose(POSES[this.poseIdx].name)
-  }
-
   private shock(obj: THREE.Object3D, color: string, r: number) {
     const w = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 64), new THREE.MeshBasicMaterial({ color: new THREE.Color(color), transparent: true, opacity: 0.9, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }))
     obj.getWorldPosition(w.position)
@@ -446,13 +408,12 @@ export class SpaceScene {
     this.waves.push({ w, t: 0, r })
   }
 
-  private pick(x: number, y: number): BodyKey | 'figure' | null {
+  private pick(x: number, y: number): BodyKey | null {
     const rect = this.renderer.domElement.getBoundingClientRect()
     this.ndc.set(((x - rect.left) / rect.width) * 2 - 1, -((y - rect.top) / rect.height) * 2 + 1)
     this.ray.setFromCamera(this.ndc, this.camera)
-    const hit = this.ray.intersectObjects([...this.planets.map((p) => p.mesh), ...this.shipHits, this.figHit], false)[0]
+    const hit = this.ray.intersectObjects([...this.planets.map((p) => p.mesh), ...this.shipHits], false)[0]
     if (!hit) return null
-    if (hit.object === this.figHit) return 'figure'
     if (this.shipHits.includes(hit.object)) return 'ship'
     return (hit.object.userData.key as BodyKey) ?? null
   }
@@ -468,11 +429,6 @@ export class SpaceScene {
 
   private onClick = (e: MouseEvent) => {
     const h = this.pick(e.clientX, e.clientY)
-    if (h === 'figure') {
-      this.nextPose()
-      this.figFlash = 1
-      return
-    }
     if (h) this.opts.onSelect(h)
     else if (this.current) this.opts.onSelect(null)
   }
@@ -499,7 +455,7 @@ export class SpaceScene {
     // Pull the camera back until the outermost orbit (plus a margin) fits across the usable width
     const usable = (w - (window.innerWidth >= 1024 ? 256 : 0)) / w
     const tanH = Math.tan((this.camera.fov * Math.PI) / 360) * this.camera.aspect * usable
-    const need = 24 / Math.max(tanH, 0.1)
+    const need = (this.phone ? 32 : 29) / Math.max(tanH, 0.1)
     this.fit = Math.max(1, need / 38.3)
   }
 
@@ -569,24 +525,6 @@ export class SpaceScene {
     }
 
     // constellation: morph toward current pose, hold, then move on
-    if (this.poseT < 1) {
-      this.poseT = Math.min(1, this.poseT + dt / 1.3)
-      const k = this.poseT * this.poseT * (3 - 2 * this.poseT)
-      const to = POSES[this.poseIdx].j
-      for (let i = 0; i < this.figPos.length; i++) {
-        this.figPos[i][0] = this.poseFrom[i][0] + (to[i][0] - this.poseFrom[i][0]) * k
-        this.figPos[i][1] = this.poseFrom[i][1] + (to[i][1] - this.poseFrom[i][1]) * k
-      }
-      if (this.poseT >= 1) this.figFlash = 1
-    } else if (!this.reduce) {
-      this.poseHold += dt
-      if (this.poseHold > 4.2) this.nextPose()
-    }
-    this.body.update(this.figPos, t)
-    this.figFlash = Math.max(0, this.figFlash - dt * 1.6)
-    const hoverFig = this.hover === 'figure' ? 0.08 : 0
-    ;(this.figStars.material as THREE.PointsMaterial).size = 0.2 + this.figFlash * 0.14 + hoverFig * 0.6
-    this.figure.lookAt(this.camera.position)
 
     // orbits highlight
     this.planets.forEach((p) => {
@@ -598,7 +536,6 @@ export class SpaceScene {
     const panelOpen = this.current !== null
     if (!this.current || this.current === 'ship') {
       this.target.copy(this.home).multiplyScalar(this.fit)
-      if (this.phone) this.target.set(0, 44, 78)
       if (this.current === 'ship') this.target.set(3, 5.5, 15)
       this.target.x += this.mouse.x * 6
       this.target.y -= this.mouse.y * 4
@@ -612,7 +549,7 @@ export class SpaceScene {
       this.lookTarget.copy(this.wp)
     }
     const wantX = (panelOpen && !this.phone ? Math.min(220, W * 0.16) : 0) - this.sidebar / 2
-    const wantY = this.phone ? (panelOpen ? H * 0.2 : -H * 0.1) : 0
+    const wantY = this.phone && panelOpen ? H * 0.2 : 0
     this.offX += (wantX - this.offX) * ease(3)
     this.offY += (wantY - this.offY) * ease(3)
     if (Math.abs(this.offX) > 0.5 || Math.abs(this.offY) > 0.5) this.camera.setViewOffset(W, H, this.offX, this.offY, W, H)
