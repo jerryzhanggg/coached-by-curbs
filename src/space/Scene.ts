@@ -4,6 +4,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
+import { ParticleBody, POSES } from './Figure'
 
 export type BodyKey = 'ship' | 'log' | 'progress' | 'lifts' | 'training' | 'meals' | 'targets'
 
@@ -16,23 +17,6 @@ export const PLANETS: PlanetDef[] = [
   { key: 'training', name: 'Training', tint: '#9aa6b4', deep: '#1c2129', kind: 'rock', r: 1.1, orbit: 17.5, speed: 0.15 },
   { key: 'meals', name: 'Meals', tint: '#d9ccb4', deep: '#2b241a', kind: 'gas', r: 1.3, orbit: 21, speed: 0.11, moons: 2 },
   { key: 'targets', name: 'Targets', tint: '#b9c8da', deep: '#1a2230', kind: 'ice', r: 0.95, orbit: 24.5, speed: 0.08 },
-]
-
-// ---------- constellation bodybuilder ----------
-// Joints: 0 head, 1 neck, 2/3 shoulders, 4/5 elbows, 6/7 wrists, 8/9 pecs, 10 abs, 11/12 waist, 13/14 hips, 15/16 knees, 17/18 ankles
-type Pose = number[][]
-const sym = (h: number[], n: number[], s: number, e: number[], w: number[], pec: number[], ab: number, wa: number[], hip: number[], k: number[], a: number[]): Pose => [
-  h, n, [-s, 6], [s, 6], [-e[0], e[1]], [e[0], e[1]], [-w[0], w[1]], [w[0], w[1]], [-pec[0], pec[1]], [pec[0], pec[1]], [0, ab], [-wa[0], wa[1]], [wa[0], wa[1]], [-hip[0], hip[1]], [hip[0], hip[1]], [-k[0], k[1]], [k[0], k[1]], [-a[0], a[1]], [a[0], a[1]],
-]
-const POSES: { name: string; p: Pose }[] = [
-  { name: 'Front double biceps', p: sym([0, 8.7], [0, 7.2], 3.2, [5.6, 6.6], [4.2, 9.4], [1.5, 5], 3, [1.5, 1.4], [1.9, 0], [2.1, -4.4], [2.3, -9]) },
-  { name: 'Front lat spread', p: sym([0, 8.7], [0, 7.2], 3.7, [5.2, 4.6], [2.1, 2.2], [1.6, 5], 3, [1.3, 1.4], [1.9, 0], [2.1, -4.4], [2.3, -9]) },
-  { name: 'Vacuum', p: sym([0, 8.6], [0, 7.1], 3.1, [3.2, 10], [0.9, 11.3], [1.5, 5], 2.6, [1.05, 1.5], [1.8, 0], [2, -4.4], [2.2, -9]) },
-  { name: 'Most muscular', p: sym([0, 8.2], [0, 6.9], 3.4, [3.8, 3.6], [0.7, 2.9], [1.6, 4.8], 2.8, [1.5, 1.4], [2, 0], [2.4, -4.2], [2.6, -9]) },
-  {
-    name: 'Side chest',
-    p: [[0.3, 8.7], [0.2, 7.2], [-2.4, 6], [2.9, 6.3], [-3.1, 3.7], [1.8, 3.6], [0.4, 3.1], [-0.4, 3.4], [-1.2, 5], [1.6, 5.1], [0.2, 3], [-1.3, 1.5], [1.4, 1.4], [-1.7, 0], [1.8, 0], [-1.4, -4.6], [1.5, -4], [-1.8, -9], [0.6, -8.6]],
-  },
 ]
 
 // ---------- helpers ----------
@@ -185,11 +169,11 @@ export class SpaceScene {
 
   private figure = new THREE.Group()
   private figStars!: THREE.Points
-  private figData!: { idx: Uint8Array; w: Float32Array; off: Float32Array; ph: Float32Array }
+  private body!: ParticleBody
   private figHit!: THREE.Mesh
-  private figPos: number[][] = POSES[0].p.map((v) => [...v])
+  private figPos: number[][] = POSES[0].j.map((v) => [...v])
   private poseIdx = 0
-  private poseFrom: number[][] = POSES[0].p.map((v) => [...v])
+  private poseFrom: number[][] = POSES[0].j.map((v) => [...v])
   private poseT = 1
   private poseHold = 0
   private figFlash = 0
@@ -412,110 +396,20 @@ export class SpaceScene {
     })
   }
 
-  /**
-   * The galactic bodybuilder: thousands of tiny stars packed into muscle volumes. Every star is tied
-   * to one to four joints with weights, so the whole body flows from pose to pose.
-   */
+  /** The galactic bodybuilder (see Figure.ts), floating behind the system. */
   private buildFigure(): [THREE.Points, THREE.Mesh] {
     const fig = this.figure
-    fig.position.set(this.phone ? 0 : 34, this.phone ? 10 : -8, this.phone ? -75 : -70)
-    fig.scale.setScalar(this.phone ? 1.9 : 2.1)
-    const density = this.phone ? 0.45 : 1
-    const idx: number[] = []
-    const w: number[] = []
-    const off: number[] = []
-    const push = (js: number[], ws: number[], ox: number, oy: number, oz: number) => {
-      for (let k = 0; k < 4; k++) {
-        idx.push(js[k] ?? js[0])
-        w.push(ws[k] ?? 0)
-      }
-      off.push(ox, oy, oz)
-    }
-    // Dense toward the edge, so each muscle reads as a defined shape
-    const disc = (r: number) => {
-      const a = Math.random() * Math.PI * 2
-      const rr = r * Math.pow(Math.random(), 0.4)
-      return [Math.cos(a) * rr, Math.sin(a) * rr]
-    }
-    const capsule = (a: number, b: number, r0: number, r1: number, bulge: number, n: number) => {
-      for (let i = 0; i < n * density; i++) {
-        const t = Math.random()
-        const r = (r0 + (r1 - r0) * t) * (1 + bulge * Math.sin(Math.PI * Math.min(1, t * 1.15)))
-        const [ox, oy] = disc(r)
-        push([a, b], [1 - t, t], ox, oy, (Math.random() - 0.5) * r * 0.9)
-      }
-    }
-    const blob = (j: number, rx: number, ry: number, n: number, dx = 0, dy = 0) => {
-      for (let i = 0; i < n * density; i++) {
-        const [ox, oy] = disc(1)
-        push([j], [1], dx + ox * rx, dy + oy * ry, (Math.random() - 0.5) * Math.min(rx, ry))
-      }
-    }
-    const quad = (a: number, b: number, c: number, d: number, n: number, depth = 0.8) => {
-      for (let i = 0; i < n * density; i++) {
-        const u = Math.random()
-        const v = Math.random()
-        push([a, b, c, d], [(1 - u) * (1 - v), u * (1 - v), u * v, (1 - u) * v], 0, 0, (Math.random() - 0.5) * depth)
-      }
-    }
-    // Head, neck, traps
-    blob(0, 0.68, 0.82, 420)
-    capsule(1, 0, 0.5, 0.42, 0, 160)
-    capsule(1, 2, 0.55, 0.4, 0.15, 230)
-    capsule(1, 3, 0.55, 0.4, 0.15, 230)
-    // Delts (capped shoulders)
-    blob(2, 0.95, 0.85, 560)
-    blob(3, 0.95, 0.85, 560)
-    // Arms: biceps peak, forearms, fists
-    capsule(2, 4, 0.72, 0.52, 0.42, 700)
-    capsule(3, 5, 0.72, 0.52, 0.42, 700)
-    capsule(4, 6, 0.55, 0.32, 0.25, 420)
-    capsule(5, 7, 0.55, 0.32, 0.25, 420)
-    blob(6, 0.36, 0.36, 110)
-    blob(7, 0.36, 0.36, 110)
-    // Chest and back: pecs, V-taper lats
-    blob(8, 1.15, 0.75, 560, 0, -0.05)
-    blob(9, 1.15, 0.75, 560, 0, -0.05)
-    quad(2, 3, 12, 11, 1600, 1.4)
-    // Abs: six blocks down the center
-    for (let row = 0; row < 3; row++) {
-      for (const side of [-1, 1]) {
-        for (let i = 0; i < 110 * density; i++) {
-          const [ox, oy] = disc(0.42)
-          push([10], [1], side * 0.5 + ox, 1.05 - row * 0.95 + oy * 0.9, 0.45 + Math.random() * 0.2)
-        }
-      }
-    }
-    // Waist and hips
-    quad(11, 12, 14, 13, 520, 1.1)
-    // Legs: sweeping quads, diamond calves
-    capsule(13, 15, 1.05, 0.62, 0.32, 1000)
-    capsule(14, 16, 1.05, 0.62, 0.32, 1000)
-    capsule(15, 17, 0.62, 0.3, 0.5, 560)
-    capsule(16, 18, 0.62, 0.3, 0.5, 560)
-
-    const n = off.length / 3
-    this.figData = { idx: Uint8Array.from(idx), w: Float32Array.from(w), off: Float32Array.from(off), ph: Float32Array.from({ length: n }, () => Math.random() * Math.PI * 2) }
-    const g = new THREE.BufferGeometry()
-    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3))
-    const col = new Float32Array(n * 3)
-    for (let i = 0; i < n; i++) {
-      const r = Math.random()
-      const c = r < 0.62 ? [0.86, 1, 0.95] : r < 0.9 ? [0.45, 0.95, 0.75] : [1, 1, 1]
-      const b = 0.55 + Math.random() * 0.45
-      col.set([c[0] * b, c[1] * b, c[2] * b], i * 3)
-    }
-    g.setAttribute('color', new THREE.BufferAttribute(col, 3))
-    const stars = new THREE.Points(g, new THREE.PointsMaterial({ map: glowTexture('#ffffff'), size: 0.34, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }))
-    const hit = new THREE.Mesh(new THREE.PlaneGeometry(14, 24), new THREE.MeshBasicMaterial({ visible: false }))
-    hit.position.y = 1
-    fig.add(stars, hit)
-    const halo = glowSprite('#18664e', 30, 0.3)
+    fig.position.set(this.phone ? 0 : 34, this.phone ? 9 : -10, this.phone ? -75 : -70)
+    fig.scale.setScalar(this.phone ? 1.9 : 2.2)
+    this.body = new ParticleBody(this.phone ? 0.5 : 1)
+    const hit = new THREE.Mesh(new THREE.PlaneGeometry(13, 21), new THREE.MeshBasicMaterial({ visible: false }))
+    hit.position.y = 2.4
+    const halo = glowSprite('#18664e', 30, 0.28)
     halo.material.fog = false
-    halo.position.y = 1
-    fig.add(halo)
+    halo.position.y = 2.4
+    fig.add(halo, this.body.points, hit)
     this.scene.add(fig)
-    return [stars, hit]
+    return [this.body.points, hit]
   }
 
   private makeLabel(text: string) {
@@ -678,7 +572,7 @@ export class SpaceScene {
     if (this.poseT < 1) {
       this.poseT = Math.min(1, this.poseT + dt / 1.3)
       const k = this.poseT * this.poseT * (3 - 2 * this.poseT)
-      const to = POSES[this.poseIdx].p
+      const to = POSES[this.poseIdx].j
       for (let i = 0; i < this.figPos.length; i++) {
         this.figPos[i][0] = this.poseFrom[i][0] + (to[i][0] - this.poseFrom[i][0]) * k
         this.figPos[i][1] = this.poseFrom[i][1] + (to[i][1] - this.poseFrom[i][1]) * k
@@ -688,28 +582,10 @@ export class SpaceScene {
       this.poseHold += dt
       if (this.poseHold > 4.2) this.nextPose()
     }
-    {
-      const sp = this.figStars.geometry.attributes.position as THREE.BufferAttribute
-      const arr = sp.array as Float32Array
-      const { idx, w, off, ph } = this.figData
-      const J = this.figPos
-      const n = off.length / 3
-      const breathe = 1 + Math.sin(t * 1.4) * 0.012
-      for (let i = 0; i < n; i++) {
-        const k = i * 4
-        const j0 = J[idx[k]], j1 = J[idx[k + 1]], j2 = J[idx[k + 2]], j3 = J[idx[k + 3]]
-        const x = j0[0] * w[k] + j1[0] * w[k + 1] + j2[0] * w[k + 2] + j3[0] * w[k + 3]
-        const y = j0[1] * w[k] + j1[1] * w[k + 1] + j2[1] * w[k + 2] + j3[1] * w[k + 3]
-        const tw = Math.sin(t * 2.3 + ph[i]) * 0.025
-        arr[i * 3] = (x + off[i * 3] * breathe) + tw
-        arr[i * 3 + 1] = y + off[i * 3 + 1] * breathe + Math.cos(t * 1.9 + ph[i]) * 0.025
-        arr[i * 3 + 2] = off[i * 3 + 2]
-      }
-      sp.needsUpdate = true
-    }
+    this.body.update(this.figPos, t)
     this.figFlash = Math.max(0, this.figFlash - dt * 1.6)
     const hoverFig = this.hover === 'figure' ? 0.08 : 0
-    ;(this.figStars.material as THREE.PointsMaterial).size = 0.34 + this.figFlash * 0.25 + hoverFig
+    ;(this.figStars.material as THREE.PointsMaterial).size = 0.2 + this.figFlash * 0.14 + hoverFig * 0.6
     this.figure.lookAt(this.camera.position)
 
     // orbits highlight
