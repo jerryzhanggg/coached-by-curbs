@@ -46,7 +46,7 @@ export default function Lifts() {
   return (
     <div>
       <PageTitle right={<GlowButton onClick={() => setEditing({})}><Plus size={16} /> Lift</GlowButton>}>Lifts</PageTitle>
-      <div className="no-scrollbar mb-4 flex gap-2 overflow-x-auto">
+      <div className="no-scrollbar -mx-3 -mt-3 mb-1 flex gap-2 overflow-x-auto px-3 pb-3 pt-3">
         {CHIPS.map((c) => (
           <button key={c} type="button" onClick={() => setChip(c)} className={`pill rounded-full px-4 py-1.5 text-sm font-semibold ${c === chip ? 'glow-btn chrome-fill text-chrome-ink' : 'border border-line text-dim'}`}>
             {c}
