@@ -30,11 +30,13 @@ if (import.meta.env.PROD) {
     if (document.visibilityState === 'visible') void checkForUpdate()
   })
   window.addEventListener('focus', () => void checkForUpdate())
+  window.addEventListener('pageshow', () => void checkForUpdate())
+  void checkForUpdate()
   setInterval(() => void checkForUpdate(), 5 * 60 * 1000)
 }
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => {})
+    navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then((r) => r.update()).catch(() => {})
   })
 }

@@ -169,6 +169,10 @@ export class SpaceScene {
   private hover: BodyKey | null = null
   private home = new THREE.Vector3(0, 13, 36)
   private fit = 1
+  private zoom = 1
+  private fitY = 0
+  private pinch: Map<number, { x: number; y: number }> = new Map()
+  private pinchD = 0
   private target = new THREE.Vector3()
   private look = new THREE.Vector3()
   private lookTarget = new THREE.Vector3()
@@ -209,6 +213,8 @@ export class SpaceScene {
     this.composer.addPass(new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.6, 0.5, 0.86))
     this.composer.addPass(new OutputPass())
 
+    try { const z = Number(localStorage.getItem('curbs-zoom')); if (z) this.zoom = Math.min(2.6, Math.max(0.45, z)) } catch { /* ignore */ }
+    opts.container.style.touchAction = 'none'
     this.ro = new ResizeObserver(() => this.resize())
     this.ro.observe(opts.container)
     this.resize()
@@ -216,6 +222,11 @@ export class SpaceScene {
     window.addEventListener('pointermove', this.onMove)
     opts.container.addEventListener('click', this.onClick)
     window.addEventListener('keydown', this.onKey)
+    opts.container.addEventListener('wheel', this.onWheel, { passive: false })
+    opts.container.addEventListener('pointerdown', this.onPDown)
+    window.addEventListener('pointerup', this.onPUp)
+    window.addEventListener('pointercancel', this.onPUp)
+    opts.container.addEventListener('pointermove', this.onPMove)
     this.raf = requestAnimationFrame(this.frame)
   }
 
@@ -438,6 +449,8 @@ export class SpaceScene {
     if (e.key === 'Escape') this.opts.onSelect(null)
     else if (/^[1-6]$/.test(e.key)) this.opts.onSelect(PLANETS[Number(e.key) - 1].key)
     else if (e.key === '0') this.opts.onSelect('ship')
+    else if (e.key === '-' || e.key === '_') this.zoomBy(1.15)
+    else if (e.key === '=' || e.key === '+') this.zoomBy(1 / 1.15)
   }
 
   private resize() {
@@ -452,12 +465,76 @@ export class SpaceScene {
     this.camera.aspect = w / h
     this.camera.fov = this.phone ? 64 : 50
     this.camera.updateProjectionMatrix()
-    // Pull the camera back until the outermost orbit (plus a margin) fits across the usable width
-    const usable = (w - (window.innerWidth >= 1024 ? 256 : 0)) / w
-    const tanH = Math.tan((this.camera.fov * Math.PI) / 360) * this.camera.aspect * usable
-    const need = (this.phone ? 32 : 29) / Math.max(tanH, 0.1)
-    this.fit = Math.max(1, need / 38.3)
+    this.fitCamera(w, h)
   }
+
+  // Pull the camera back until the outermost orbit (with its planet + label) projects
+  // inside the visible area, checking width AND height on this exact screen.
+  private fitCamera(w: number, h: number) {
+    const side = this.sidebar
+    const usable = Math.max(0.3, (w - side) / w)
+    const xLim = 0.9 * usable
+    const yTop = 1 - (this.phone ? 190 : 130) / (h / 2) // hint chip / header
+    const yBot = -1 + (this.phone ? 110 : 110) / (h / 2) // quick-jump chips / tab bar
+    const cam = this.camera.clone()
+    const R = 24.5 + 2.2
+    const pts: THREE.Vector3[] = []
+    for (let i = 0; i < 48; i++) {
+      const a = (i / 48) * Math.PI * 2
+      pts.push(new THREE.Vector3(Math.cos(a) * R, 0, Math.sin(a) * R), new THREE.Vector3(Math.cos(a) * R, -1.6, Math.sin(a) * R), new THREE.Vector3(Math.cos(a) * R, 1.6, Math.sin(a) * R))
+    }
+    const v = new THREE.Vector3()
+    let s = 1
+    for (; s < 6; s += 0.04) {
+      cam.position.copy(this.home).multiplyScalar(s)
+      cam.lookAt(0, 0, 0)
+      cam.updateMatrixWorld()
+      let ok = true
+      let top = -9, bot = 9
+      for (const p of pts) {
+        v.copy(p).project(cam)
+        if (Math.abs(v.x) > xLim) { ok = false; break }
+        top = Math.max(top, v.y); bot = Math.min(bot, v.y)
+      }
+      // vertical: the band can be shifted to center it, so compare its span to the room we have
+      if (ok && top - bot <= yTop - yBot) { this.fitY = (((yTop + yBot) / 2 - (top + bot) / 2) * h) / 2; break }
+    }
+    this.fit = s
+  }
+
+  private onWheel = (e: WheelEvent) => {
+    if (this.current) return
+    e.preventDefault()
+    const k = e.ctrlKey ? 0.012 : 0.0016 // trackpad pinch arrives as ctrl+wheel
+    this.setZoom(this.zoom * Math.exp(e.deltaY * k))
+  }
+  private onPDown = (e: PointerEvent) => {
+    if (e.pointerType !== 'touch') return
+    this.pinch.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    if (this.pinch.size === 2) this.pinchD = this.pinchDist()
+  }
+  private onPMove = (e: PointerEvent) => {
+    if (!this.pinch.has(e.pointerId)) return
+    this.pinch.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    if (this.pinch.size === 2 && this.pinchD > 0 && !this.current) {
+      const d = this.pinchDist()
+      this.setZoom(this.zoom * (this.pinchD / d))
+      this.pinchD = d
+    }
+  }
+  private onPUp = (e: PointerEvent) => {
+    this.pinch.delete(e.pointerId)
+    if (this.pinch.size < 2) this.pinchD = 0
+  }
+  private pinchDist() {
+    const [a, b] = [...this.pinch.values()]
+    return Math.hypot(a.x - b.x, a.y - b.y) || 1
+  }
+  setZoom(z: number) {
+    this.zoom = Math.min(2.6, Math.max(0.45, z))
+    try { localStorage.setItem('curbs-zoom', String(this.zoom)) } catch { /* ignore */ }
+  }
+  zoomBy(f: number) { this.setZoom(this.zoom * f) }
 
   // ----- loop -----
   private tmp = new THREE.Vector3()
@@ -535,7 +612,7 @@ export class SpaceScene {
     // camera
     const panelOpen = this.current !== null
     if (!this.current || this.current === 'ship') {
-      this.target.copy(this.home).multiplyScalar(this.fit)
+      this.target.copy(this.home).multiplyScalar(this.fit * this.zoom)
       if (this.current === 'ship') this.target.set(3, 5.5, 15)
       this.target.x += this.mouse.x * 6
       this.target.y -= this.mouse.y * 4
@@ -549,7 +626,7 @@ export class SpaceScene {
       this.lookTarget.copy(this.wp)
     }
     const wantX = (panelOpen && !this.phone ? Math.min(220, W * 0.16) : 0) - this.sidebar / 2
-    const wantY = this.phone && panelOpen ? H * 0.2 : 0
+    const wantY = !this.current ? this.fitY : this.phone && panelOpen ? H * 0.2 : 0
     this.offX += (wantX - this.offX) * ease(3)
     this.offY += (wantY - this.offY) * ease(3)
     if (Math.abs(this.offX) > 0.5 || Math.abs(this.offY) > 0.5) this.camera.setViewOffset(W, H, this.offX, this.offY, W, H)
@@ -593,6 +670,11 @@ export class SpaceScene {
     window.removeEventListener('pointermove', this.onMove)
     this.opts.container.removeEventListener('click', this.onClick)
     window.removeEventListener('keydown', this.onKey)
+    this.opts.container.removeEventListener('wheel', this.onWheel)
+    this.opts.container.removeEventListener('pointerdown', this.onPDown)
+    window.removeEventListener('pointerup', this.onPUp)
+    window.removeEventListener('pointercancel', this.onPUp)
+    this.opts.container.removeEventListener('pointermove', this.onPMove)
     this.scene.traverse((o) => {
       const m = o as THREE.Mesh
       m.geometry?.dispose()

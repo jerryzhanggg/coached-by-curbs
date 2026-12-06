@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
-import { ArrowRight, X } from 'lucide-react'
+import { ArrowRight, Minus, Plus, X } from 'lucide-react'
 import { SpaceScene, PLANETS } from './Scene'
 import type { BodyKey } from './Scene'
 import wordmark from '../assets/wordmark.png'
@@ -124,9 +124,21 @@ export default function SolarHome() {
         )}
       </AnimatePresence>
 
+      {/* Zoom controls */}
+      {!sel && (
+        <div className="fixed bottom-[calc(env(safe-area-inset-bottom)+96px)] right-4 z-10 flex flex-col gap-1.5 rounded-full border border-line bg-ink/60 p-1 backdrop-blur-md lg:bottom-6 lg:right-6">
+          <button type="button" aria-label="Zoom in" onClick={() => scene.current?.zoomBy(1 / 1.2)} className="pill grid h-9 w-9 place-items-center rounded-full text-dim hover:text-text">
+            <Plus size={16} />
+          </button>
+          <button type="button" aria-label="Zoom out" onClick={() => scene.current?.zoomBy(1.2)} className="pill grid h-9 w-9 place-items-center rounded-full text-dim hover:text-text">
+            <Minus size={16} />
+          </button>
+        </div>
+      )}
+
       {/* Quick-jump chips on desktop */}
-      <div className={`fixed bottom-6 left-64 z-10 hidden justify-center transition-[right] duration-500 lg:flex ${sel ? 'right-[424px]' : 'right-0'}`}>
-        <div className="flex gap-2 rounded-full border border-line bg-ink/60 p-1.5 backdrop-blur-md">
+      <div className={`pointer-events-none fixed bottom-6 left-64 z-10 hidden justify-center transition-[right] duration-500 lg:flex ${sel ? 'right-[424px]' : 'right-0'}`}>
+        <div className="pointer-events-auto flex gap-2 rounded-full border border-line bg-ink/60 p-1.5 backdrop-blur-md">
           {(['ship', ...PLANETS.map((p) => p.key)] as BodyKey[]).map((k, i) => (
             <button
               key={k}

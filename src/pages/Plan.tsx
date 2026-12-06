@@ -269,6 +269,12 @@ function Targets({ targets, reload }: { targets: Target[]; reload: () => void })
   )
 }
 
+function nyMinutes() {
+  const p = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(new Date())
+  const g = (t: string) => Number(p.find((x) => x.type === t)?.value ?? 0)
+  return g('hour') * 60 + g('minute')
+}
+
 type Slot = { time: string; title?: string; detail?: string; kind: 'routine' | 'meal' | 'lift' | 'club'; meal?: { name: string; items: MealItem[] } }
 
 /** Minutes after midnight for sorting the timeline; word times sit at their usual spot. */
@@ -277,7 +283,7 @@ function minutes(s: string) {
   if (m) return ((Number(m[1]) % 12) + (m[3] === 'PM' ? 12 : 0)) * 60 + Number(m[2])
   if (s.startsWith('After class')) return 15 * 60 + 15
   if (s.startsWith('After office')) return 15 * 60 + 30
-  if (s.startsWith('Until')) return 16 * 60
+  if (s.startsWith('Until')) return 15 * 60 + 45
   return 0
 }
 
@@ -304,10 +310,20 @@ function DayTimeline({ groups, dayType, split }: { groups: { name: string; items
     { time: '10:45 PM', title: 'Lights out', detail: 'by 11:30 at the latest', kind: 'routine' },
   ]
   const slots = list.sort((a, b) => minutes(a.time) - minutes(b.time))
+  // What's happening right now (New York time): the last slot that has started. Re-checked every 30 s.
+  const [nowMin, setNowMin] = useState(nyMinutes)
+  useEffect(() => {
+    const id = setInterval(() => setNowMin(nyMinutes()), 30000)
+    return () => clearInterval(id)
+  }, [])
+  let current = -1
+  slots.forEach((s, i) => {
+    if (minutes(s.time) <= nowMin) current = i
+  })
   const dot: Record<Slot['kind'], string> = {
     routine: 'bg-white/30',
     meal: 'bg-chrome shadow-[0_0_10px_rgb(255_255_255_/_0.6)]',
-    lift: 'bg-mint shadow-[0_0_10px_rgb(61_220_151_/_0.7)]',
+    lift: 'bg-chrome shadow-[0_0_10px_rgb(255_255_255_/_0.6)]',
     club: 'bg-white/60',
   }
   return (
@@ -317,18 +333,22 @@ function DayTimeline({ groups, dayType, split }: { groups: { name: string; items
       </p>
       <ol className="relative ml-1.5 space-y-3.5 border-l border-line pl-5">
         {slots.map((s, i) => (
-          <li key={i} className="relative">
-            <span className={`absolute -left-[25px] top-1.5 h-2.5 w-2.5 rounded-full ${dot[s.kind]}`} />
-            <p className="text-[11px] font-semibold uppercase tracking-widest text-dim">{s.time}</p>
+          <li key={i} className={`relative transition-opacity ${current >= 0 && i < current ? 'opacity-45' : ''}`}>
+            {i === current && <span className="absolute -left-[25px] top-1.5 h-2.5 w-2.5 animate-ping rounded-full bg-mint/70" />}
+            <span className={`absolute -left-[25px] top-1.5 h-2.5 w-2.5 rounded-full ${i === current ? 'bg-mint shadow-[0_0_12px_rgb(61_220_151_/_0.9)]' : dot[s.kind]}`} />
+            <p className={`text-[11px] font-semibold uppercase tracking-widest ${i === current ? 'text-mint' : 'text-dim'}`}>
+              {s.time}
+              {i === current && <span className="ml-2 rounded-full bg-mint/15 px-1.5 py-0.5 text-[10px] text-mint">Now</span>}
+            </p>
             {s.meal ? (
               <>
-                <p className="font-semibold">{s.meal.name.split(':')[0]}</p>
+                <p className={`font-semibold ${i === current ? 'text-mint' : ''}`}>{s.meal.name.split(':')[0]}</p>
                 <p className="text-sm text-dim">{s.meal.items.map((m) => `${m.food.split(' (')[0]}${m.amount !== null ? ` ${Number(m.amount)}` : ''}`).join(' · ')}</p>
                 {s.meal.name.includes(':') && <p className="text-xs text-dim/80">{s.meal.name.slice(s.meal.name.indexOf(':') + 1).trim()}</p>}
               </>
             ) : (
               <>
-                <p className={`font-semibold ${s.kind === 'lift' ? 'text-mint' : ''}`}>{s.title}</p>
+                <p className={`font-semibold ${i === current ? 'text-mint' : ''}`}>{s.title}</p>
                 {s.detail && <p className="text-sm text-dim">{s.detail}</p>}
               </>
             )}

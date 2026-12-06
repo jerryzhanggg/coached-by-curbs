@@ -73,6 +73,7 @@ function Shell() {
         <button type="button" onClick={() => void supabase.auth.signOut()} className="flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold text-dim hover:bg-white/5 hover:text-text">
           <LogOut size={18} /> Sign out
         </button>
+        <p className="mt-2 px-4 text-[10px] text-dim/60">Version · {__BUILD__}</p>
       </aside>
 
       <div className="flex min-h-svh flex-col lg:pl-64">
@@ -81,9 +82,12 @@ function Shell() {
             <NavLink to="/" aria-label="Home">
               <Logo className="h-7" />
             </NavLink>
-            <button type="button" onClick={() => void supabase.auth.signOut()} className="rounded-full p-2 text-dim hover:text-text" aria-label="Sign out">
-              <LogOut size={18} />
-            </button>
+            <div className="flex items-center gap-1">
+              <span className="text-[10px] text-dim/60">v {__BUILD__}</span>
+              <button type="button" onClick={() => void supabase.auth.signOut()} className="rounded-full p-2 text-dim hover:text-text" aria-label="Sign out">
+                <LogOut size={18} />
+              </button>
+            </div>
           </div>
           <Ticker />
         </header>
