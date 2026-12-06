@@ -108,7 +108,7 @@ export function Loading({ error }: { error?: string | null }) {
 export type Field = {
   key: string
   label: string
-  type: 'text' | 'number' | 'date' | 'url' | 'textarea' | 'checkbox' | 'select'
+  type: 'text' | 'number' | 'date' | 'time' | 'url' | 'textarea' | 'checkbox' | 'select'
   options?: string[]
   step?: string
   placeholder?: string

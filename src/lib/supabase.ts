@@ -17,6 +17,8 @@ export type LogRow = {
   weight_lb: number | null
   steps: number | null
   sleep_h: number | null
+  bed_time: string | null
+  wake_time: string | null
   waist_in: number | null
   photos_taken: boolean
   note: string | null

@@ -10,16 +10,31 @@ const FIELDS: Field[] = [
   { key: 'date', label: 'Date', type: 'date' },
   { key: 'weight_lb', label: 'Weight (lb)', type: 'number', step: '0.1', placeholder: '150.2' },
   { key: 'steps', label: 'Steps', type: 'number', step: '1', placeholder: '20000' },
-  { key: 'sleep_h', label: 'Sleep (h)', type: 'number', step: '0.1', placeholder: '7.5' },
+  { key: 'bed_time', label: 'Fell asleep', type: 'time' },
+  { key: 'wake_time', label: 'Woke up', type: 'time' },
   { key: 'waist_in', label: 'Waist (in)', type: 'number', step: '0.01', placeholder: '27.05' },
   { key: 'photos_taken', label: 'Progress photos taken', type: 'checkbox' },
   { key: 'note', label: 'Note', type: 'textarea' },
 ]
 
+/** Hours between falling asleep (the night before) and waking, e.g. 23:10 → 06:20 = 7.2 h. */
+function sleepHours(bed: string | boolean | undefined, wake: string | boolean | undefined) {
+  if (typeof bed !== 'string' || typeof wake !== 'string' || !bed || !wake) return null
+  const m = (t: string) => {
+    const [h, mm] = t.split(':').map(Number)
+    return h * 60 + mm
+  }
+  let d = m(wake) - m(bed)
+  if (d <= 0) d += 24 * 60
+  return Math.round((d / 60) * 10) / 10
+}
+
 const toValues = (r: Partial<LogRow>): Values => ({
   date: r.date ?? todayISO(),
   weight_lb: str(r.weight_lb),
   steps: str(r.steps),
+  bed_time: r.bed_time ?? '',
+  wake_time: r.wake_time ?? '',
   sleep_h: str(r.sleep_h),
   waist_in: str(r.waist_in),
   photos_taken: r.photos_taken ?? false,
@@ -30,7 +45,9 @@ const toRow = (v: Values) => ({
   date: String(v.date),
   weight_lb: numOrNull(v.weight_lb),
   steps: numOrNull(v.steps),
-  sleep_h: numOrNull(v.sleep_h),
+  bed_time: textOrNull(v.bed_time),
+  wake_time: textOrNull(v.wake_time),
+  sleep_h: sleepHours(v.bed_time, v.wake_time) ?? numOrNull(v.sleep_h),
   waist_in: numOrNull(v.waist_in),
   photos_taken: v.photos_taken === true,
   note: textOrNull(v.note),
