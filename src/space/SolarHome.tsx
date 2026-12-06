@@ -231,7 +231,7 @@ function PlanetPanel({ k, data }: { k: Exclude<BodyKey, 'ship'>; data: Data }) {
       <>
         <p className="mb-2 text-sm text-dim">{tag ? `Today's ${today?.workout} lifts · best sets` : 'Best sets'}</p>
         {list.map((l) => (
-          <Row key={l.id} left={l.exercise} right={`${l.weight_lb === null ? 'BW' : `${Number(l.weight_lb)} lb`} × ${l.reps ?? '—'}`} />
+          <Row key={l.id} left={l.exercise} right={`${l.target_sets && l.target_reps ? `${l.target_sets}×${l.target_reps} · ` : ''}${l.weight_lb === null ? 'BW' : `${Number(l.weight_lb)} lb`}`} />
         ))}
         {open('/lifts', 'Open lifts')}
       </>

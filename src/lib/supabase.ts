@@ -31,6 +31,8 @@ export type Lift = {
   days: string | null
   weight_lb: number | null
   reps: number | null
+  target_sets: number | null
+  target_reps: string | null
   video_url: string | null
   sort_order: number | null
 }

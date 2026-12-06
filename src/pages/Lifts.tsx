@@ -14,8 +14,10 @@ const LIFT_FIELDS: Field[] = [
   { key: 'exercise', label: 'Exercise', type: 'text' },
   { key: 'form_cue', label: 'Form cue', type: 'text' },
   { key: 'days', label: 'Days', type: 'text', placeholder: 'Push, SAL' },
+  { key: 'target_sets', label: 'Recommended sets', type: 'number', step: '1', placeholder: '3' },
+  { key: 'target_reps', label: 'Recommended reps', type: 'text', placeholder: '8–12' },
   { key: 'weight_lb', label: 'Weight (lb) — blank for bodyweight', type: 'number', step: '0.5' },
-  { key: 'reps', label: 'Reps', type: 'number', step: '1' },
+  { key: 'reps', label: 'Last reps', type: 'number', step: '1' },
   { key: 'video_url', label: 'Video link', type: 'url', placeholder: 'https://www.tiktok.com/…' },
   { key: 'sort_order', label: 'Order', type: 'number', step: '1' },
 ]
@@ -61,11 +63,16 @@ export default function Lifts() {
               <div className="flex items-start justify-between gap-3">
                 <button type="button" onClick={() => setEditing(l)} className="min-w-0 text-left">
                   <p className="font-semibold">{l.exercise}</p>
+                  {l.target_sets && l.target_reps && (
+                    <p className="mt-1 inline-flex rounded-full border border-white/25 bg-white/5 px-2 py-0.5 text-xs font-semibold tabular-nums">
+                      {l.target_sets} × {l.target_reps}
+                    </p>
+                  )}
                   {l.form_cue && <p className="mt-0.5 text-sm text-dim">{l.form_cue}</p>}
                 </button>
                 <div className="shrink-0 text-right">
                   <p className="font-display text-lg font-bold tabular-nums">{l.weight_lb === null ? 'BW' : `${Number(l.weight_lb)}`}<span className="text-xs text-dim">{l.weight_lb === null ? '' : ' lb'}</span></p>
-                  <p className="text-xs text-dim">{l.reps ?? '—'} reps</p>
+                  <p className="text-xs text-dim">last: {l.reps ?? '—'} reps</p>
                 </div>
               </div>
               <div className="mt-3 flex items-center justify-between gap-2">
@@ -99,6 +106,8 @@ export default function Lifts() {
           form_cue: str(editing?.form_cue),
           days: str(editing?.days),
           weight_lb: str(editing?.weight_lb),
+          target_sets: str(editing?.target_sets),
+          target_reps: str(editing?.target_reps),
           reps: str(editing?.reps),
           video_url: str(editing?.video_url),
           sort_order: str(editing?.sort_order ?? data.lifts.length + 1),
@@ -112,6 +121,8 @@ export default function Lifts() {
             form_cue: textOrNull(v.form_cue),
             days: textOrNull(v.days),
             weight_lb: numOrNull(v.weight_lb),
+            target_sets: numOrNull(v.target_sets),
+            target_reps: textOrNull(v.target_reps),
             reps: numOrNull(v.reps),
             video_url: textOrNull(v.video_url),
             sort_order: numOrNull(v.sort_order),
