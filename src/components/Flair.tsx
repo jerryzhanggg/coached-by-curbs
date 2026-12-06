@@ -1,31 +1,21 @@
 import { motion } from 'framer-motion'
-import katana from '../assets/katana.svg'
+import orb from '../assets/orb.png'
 
 /**
- * The katana that glides across the top of the page every so often, leaving a few sparkles,
+ * A chrome orb that streaks across the top of the page every so often, trail behind it,
  * the way a sleigh floats across a holiday storefront. Purely decorative.
  */
-export function FloatingKatana() {
+export function FloatingOrb() {
   return (
-    <div aria-hidden className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+50px)] z-40 h-12 overflow-hidden lg:top-[-6px]">
-      <motion.div
-        className="absolute flex items-center"
-        initial={{ x: '-30vw' }}
-        animate={{ x: ['-30vw', '120vw'], y: [0, -3, 2, -3, 0] }}
-        transition={{ duration: 14, ease: 'linear', repeat: Infinity, repeatDelay: 18, delay: 3 }}
-      >
-        <div className="mr-2 flex gap-3">
-          {[0, 1, 2].map((i) => (
-            <motion.span
-              key={i}
-              className="block h-1.5 w-1.5 rotate-45 bg-white"
-              animate={{ opacity: [0, 1, 0], scale: [0.4, 1, 0.4] }}
-              transition={{ duration: 1.2, repeat: Infinity, delay: i * 0.3 }}
-            />
-          ))}
-        </div>
-        <img src={katana} alt="" className="h-3 w-auto opacity-90 drop-shadow-[0_0_10px_rgb(255_255_255_/_0.5)]" />
-      </motion.div>
+    <div aria-hidden className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+44px)] z-40 h-16 overflow-hidden lg:top-[-10px]">
+      <motion.img
+        src={orb}
+        alt=""
+        className="absolute h-12 w-auto drop-shadow-[0_0_14px_rgb(255_255_255_/_0.35)]"
+        initial={{ x: '110vw' }}
+        animate={{ x: ['110vw', '-40vw'], y: [4, -2, 5, -1, 4], rotate: [0, -2, 1, 0] }}
+        transition={{ duration: 9, ease: [0.45, 0, 0.55, 1], repeat: Infinity, repeatDelay: 20, delay: 2.5 }}
+      />
     </div>
   )
 }
