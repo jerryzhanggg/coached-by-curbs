@@ -81,7 +81,7 @@ export default function SolarHome() {
       <AnimatePresence>
         {!sel && (
           <motion.div
-            className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+98px)] z-10 flex justify-center px-4 lg:left-64 lg:top-14"
+            className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+64px)] z-10 flex justify-center px-4 lg:left-64 lg:top-14"
             initial={{ opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
@@ -94,8 +94,7 @@ export default function SolarHome() {
               )}
               {latest && <Pill tone={toneOf(latest.status)}>{latest.status}</Pill>}
               <span className="hidden sm:inline">Tap a planet · tap the black hole for today</span>
-              <span className="sm:hidden">Tap a planet or the black hole</span>
-            </div>
+                          </div>
           </motion.div>
         )}
       </AnimatePresence>

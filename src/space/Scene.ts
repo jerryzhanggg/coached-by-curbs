@@ -206,7 +206,7 @@ export class SpaceScene {
     this.buildStars()
     this.buildShip()
     this.buildPlanets()
-    this.shipLabel = this.makeLabel('BLACK HOLE · TODAY')
+    this.shipLabel = this.makeLabel(window.innerWidth < 640 ? 'TODAY' : 'BLACK HOLE · TODAY')
 
     this.composer = new EffectComposer(this.renderer)
     this.composer.addPass(new RenderPass(this.scene, this.camera))
@@ -474,7 +474,7 @@ export class SpaceScene {
     const side = this.sidebar
     const usable = Math.max(0.3, (w - side) / w)
     const xLim = 0.9 * usable
-    const yTop = 1 - (this.phone ? 190 : 130) / (h / 2) // hint chip / header
+    const yTop = 1 - (this.phone ? 120 : 130) / (h / 2) // hint chip / header
     const yBot = -1 + (this.phone ? 110 : 110) / (h / 2) // quick-jump chips / tab bar
     const cam = this.camera.clone()
     const R = 24.5 + 2.2

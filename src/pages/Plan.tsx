@@ -124,7 +124,7 @@ function Meals({ meals, targets, split, todayCarb, reload }: { meals: MealItem[]
 
   return (
     <>
-      <Segmented<DayType> value={day} onChange={setDay} options={DAY_TYPES.map((d) => ({ value: d, label: d === todayCarb ? `${d} · today` : d }))} />
+      <Segmented<DayType> value={day} onChange={setDay} options={DAY_TYPES.map((d) => ({ value: d, label: d === todayCarb ? `${d} •` : d }))} />
       <div className="flex items-center justify-between text-sm text-dim">
         <span>{fmtInt(target?.kcal)} kcal · {fmtInt(target?.protein_g)}P · {fmtInt(target?.carbs_g)}C · {fmtInt(target?.fat_g)}F</span>
         {isToday && <span className="font-semibold text-mint">{done}/{groups.length} eaten</span>}
@@ -247,7 +247,7 @@ function Targets({ targets, reload }: { targets: Target[]; reload: () => void })
           </button>
         ))}
       </div>
-      <p className="text-center text-xs text-dim">Targets don’t recalculate from foods. Edit them here when the plan changes.</p>
+      <p className="hidden text-center text-xs text-dim sm:block">Targets don’t recalculate from foods. Edit them here when the plan changes.</p>
       <EditSheet
         open={editing !== null}
         title={editing ? `${editing.day_type} day targets` : ''}
@@ -328,7 +328,7 @@ function DayTimeline({ groups, dayType, split }: { groups: { name: string; items
   }
   return (
     <section className="card p-4">
-      <p className="mb-3 text-xs text-dim">
+      <p className="mb-3 hidden text-xs text-dim sm:block">
         {weekday} · {dayType} day · your usual times
       </p>
       <ol className="relative ml-1.5 space-y-3.5 border-l border-line pl-5">
@@ -344,7 +344,7 @@ function DayTimeline({ groups, dayType, split }: { groups: { name: string; items
               <>
                 <p className={`font-semibold ${i === current ? 'text-mint' : ''}`}>{s.meal.name.split(':')[0]}</p>
                 <p className="text-sm text-dim">{s.meal.items.map((m) => `${m.food.split(' (')[0]}${m.amount !== null ? ` ${Number(m.amount)}` : ''}`).join(' · ')}</p>
-                {s.meal.name.includes(':') && <p className="text-xs text-dim/80">{s.meal.name.slice(s.meal.name.indexOf(':') + 1).trim()}</p>}
+                {s.meal.name.includes(':') && <p className="hidden text-xs text-dim/80 sm:block">{s.meal.name.slice(s.meal.name.indexOf(':') + 1).trim()}</p>}
               </>
             ) : (
               <>

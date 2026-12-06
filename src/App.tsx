@@ -83,13 +83,15 @@ function Shell() {
               <Logo className="h-7" />
             </NavLink>
             <div className="flex items-center gap-1">
-              <span className="text-[10px] text-dim/60">v {__BUILD__}</span>
+              <span className="hidden text-[10px] text-dim/60 sm:inline">v {__BUILD__}</span>
               <button type="button" onClick={() => void supabase.auth.signOut()} className="rounded-full p-2 text-dim hover:text-text" aria-label="Sign out">
                 <LogOut size={18} />
               </button>
             </div>
           </div>
-          <Ticker />
+          <div className="hidden lg:block">
+            <Ticker />
+          </div>
         </header>
         <main className="mx-auto w-full max-w-lg flex-1 px-4 pb-32 pt-4 lg:max-w-5xl lg:px-10 lg:pb-12 lg:pt-8">
           {location.pathname === '/' ? (

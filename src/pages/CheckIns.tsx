@@ -108,17 +108,17 @@ export default function CheckIns() {
     <section className="space-y-3">
       <div className={`card p-4 ${isThursday && !hasThisWeek ? 'card-hot' : ''}`}>
         <div className="flex items-center justify-between gap-3">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-widest text-dim">Thursday check-in</p>
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-widest text-dim">Check-in</p>
             <p className="font-semibold">
-              {hasThisWeek ? 'Done for this week ✓' : isThursday ? "It's check-in day 📸" : `Next: ${niceDate(thursday, true)}`}
+              {hasThisWeek ? 'Done for this week ✓' : isThursday ? "It's check-in day 📸" : `Next: ${niceDate(thursday, true).replace(/^(\w{3})\w*/, '$1')}`}
             </p>
             {newest && (
               <BfLine c={newest} />
             )}
           </div>
           <GlowButton onClick={() => setOpen(true)}>
-            <Camera size={16} /> {hasThisWeek ? 'Edit' : 'Check in'}
+            <Camera size={16} /> {hasThisWeek ? 'Edit' : 'Log'}
           </GlowButton>
         </div>
       </div>
@@ -163,8 +163,8 @@ function BfLine({ c }: { c: CheckIn }) {
       <span className="font-semibold text-mint">
         {fmt(Math.max(0, value - MARGIN), 0)}–{fmt(value + MARGIN, 0)}%
       </span>{' '}
-      body fat{navy ? '' : ' (your reading)'}
-      {m && ` · ${fmt(m.lean)} lb lean · ${fmt(m.fat)} lb fat`}
+      BF{navy ? '' : ' (yours)'}
+      {m && <span className="hidden sm:inline">{` · ${fmt(m.lean)} lb lean · ${fmt(m.fat)} lb fat`}</span>}
     </p>
   )
 }
