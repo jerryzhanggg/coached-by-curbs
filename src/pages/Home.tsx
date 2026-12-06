@@ -101,7 +101,7 @@ export default function Home() {
         <Link to="/plan" className="card p-4">
           <p className="text-xs font-semibold uppercase tracking-widest text-dim">Today</p>
           <p className="mt-1 font-semibold">{today?.workout ?? '—'}</p>
-          {today?.carb_day && <div className="mt-2"><Pill tone={today.carb_day === 'High' ? 'good' : 'quiet'}>{today.carb_day} day</Pill></div>}
+          {today?.carb_day && <div className="mt-2"><Pill tone="quiet">{today.carb_day} day</Pill></div>}
         </Link>
         <Link to="/plan?tab=meals" className="card p-4">
           <p className="text-xs font-semibold uppercase tracking-widest text-dim">Targets</p>

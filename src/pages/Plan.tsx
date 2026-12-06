@@ -57,7 +57,7 @@ function Training({ split, reload }: { split: SplitDay[]; reload: () => void }) 
                 <p className="text-xs font-semibold uppercase tracking-widest text-dim">{d.day}{d.day === today ? ' · today' : ''}</p>
                 <p className="font-semibold">{d.workout}</p>
               </div>
-              {d.carb_day && <Pill tone={d.carb_day === 'High' ? 'good' : 'quiet'}>{d.carb_day}</Pill>}
+              {d.carb_day && <Pill tone="quiet">{d.carb_day}</Pill>}
             </button>
           </li>
         ))}
