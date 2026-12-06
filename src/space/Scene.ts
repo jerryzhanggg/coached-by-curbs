@@ -217,6 +217,8 @@ export class SpaceScene {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping
     this.renderer.toneMappingExposure = 1.05
     this.renderer.setClearColor(0x000000, 0)
+    // The canvas always fills its box, whatever the screen's pixel density
+    this.renderer.domElement.style.cssText = 'display:block;width:100%;height:100%'
     opts.container.appendChild(this.renderer.domElement)
 
     const pmrem = new THREE.PMREMGenerator(this.renderer)
