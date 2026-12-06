@@ -38,7 +38,7 @@ export default function Plan() {
         ]}
       />
       {tab === 'training' && <Training split={data.split} reload={reload} />}
-      {tab === 'meals' && <Meals meals={data.meals} targets={data.targets} todayCarb={todayCarb} reload={reload} />}
+      {tab === 'meals' && <Meals meals={data.meals} targets={data.targets} split={data.split} todayCarb={todayCarb} reload={reload} />}
       {tab === 'targets' && <Targets targets={data.targets} reload={reload} />}
     </div>
   )
@@ -105,8 +105,9 @@ function useEaten() {
   return [eaten, setEaten] as const
 }
 
-function Meals({ meals, targets, todayCarb, reload }: { meals: MealItem[]; targets: Target[]; todayCarb: DayType; reload: () => void }) {
+function Meals({ meals, targets, split, todayCarb, reload }: { meals: MealItem[]; targets: Target[]; split: SplitDay[]; todayCarb: DayType; reload: () => void }) {
   const [day, setDay] = useState<DayType>(todayCarb)
+  const [view, setView] = useState<'timeline' | 'meals'>('timeline')
   const [editing, setEditing] = useState<Partial<MealItem> | null>(null)
   const [eaten, setEaten] = useEaten()
   const rows = meals.filter((m) => m.day_type === day)
@@ -128,6 +129,17 @@ function Meals({ meals, targets, todayCarb, reload }: { meals: MealItem[]; targe
         <span>{fmtInt(target?.kcal)} kcal · {fmtInt(target?.protein_g)}P · {fmtInt(target?.carbs_g)}C · {fmtInt(target?.fat_g)}F</span>
         {isToday && <span className="font-semibold text-mint">{done}/{groups.length} eaten</span>}
       </div>
+      <Segmented<'timeline' | 'meals'>
+        value={view}
+        onChange={setView}
+        options={[
+          { value: 'timeline', label: 'Day timeline' },
+          { value: 'meals', label: 'Meal cards' },
+        ]}
+      />
+      {view === 'timeline' && <DayTimeline groups={groups} dayType={day} split={split} />}
+      {view === 'meals' && (
+        <>
       <div className="space-y-3 lg:grid lg:grid-cols-2 lg:items-start lg:gap-3 lg:space-y-0">
         {groups.map((g, i) => {
           const [title, sub] = g.name.includes(':') ? [g.name.slice(0, g.name.indexOf(':')), g.name.slice(g.name.indexOf(':') + 1).trim()] : [g.name, '']
@@ -168,6 +180,8 @@ function Meals({ meals, targets, todayCarb, reload }: { meals: MealItem[]; targe
           <Plus size={16} /> Add food
         </GlowButton>
       </div>
+        </>
+      )}
       <EditSheet
         open={editing !== null}
         title={editing?.id ? 'Edit food' : 'Add food'}
@@ -252,5 +266,75 @@ function Targets({ targets, reload }: { targets: Target[]; reload: () => void })
         }}
       />
     </>
+  )
+}
+
+type Slot = { time: string; title?: string; detail?: string; kind: 'routine' | 'meal' | 'lift' | 'club'; meal?: { name: string; items: MealItem[] } }
+
+/** Minutes after midnight for sorting the timeline; word times sit at their usual spot. */
+function minutes(s: string) {
+  const m = /(\d+):(\d+) (AM|PM)/.exec(s)
+  if (m) return ((Number(m[1]) % 12) + (m[3] === 'PM' ? 12 : 0)) * 60 + Number(m[2])
+  if (s.startsWith('After class')) return 15 * 60 + 15
+  if (s.startsWith('After office')) return 15 * 60 + 30
+  if (s.startsWith('Until')) return 16 * 60
+  return 0
+}
+
+/**
+ * Jerry's regular school day with the selected day type's meals slotted in, as a reference.
+ * Meals fill the slots in the order they appear in the plan.
+ */
+function DayTimeline({ groups, dayType, split }: { groups: { name: string; items: MealItem[] }[]; dayType: DayType; split: SplitDay[] }) {
+  const weekday = todayName()
+  const rest = dayType === 'Rest'
+  const lift = split.find((d) => d.day === weekday)?.workout ?? 'Lift'
+  const meal = (i: number): Slot[] => (groups[i] ? [{ time: '', kind: 'meal', meal: groups[i] }] : [])
+  const at = (time: string, slots: Slot[]) => slots.map((s) => ({ ...s, time }))
+  const list: Slot[] = [
+    { time: weekday === 'Thursday' ? '6:10 AM' : '6:20 AM', title: 'Wake · weigh in', detail: rest ? '30 min fasted cardio' : '30 min zone 1–2 cardio', kind: 'routine' },
+    ...at('~6:55 AM', meal(0)),
+    ...at('12:00 PM', meal(1)),
+    ...(weekday === 'Wednesday' ? [{ time: '12:00 PM', title: 'Model UN', kind: 'club' as const }] : []),
+    ...(weekday === 'Tuesday' ? [{ time: 'After office hours', title: 'Ethics Club', detail: 'Townsend 311', kind: 'club' as const }] : []),
+    ...(rest
+      ? [...at('~3:30 PM', meal(2)), { time: '~5:30 PM', title: '40 min PM cardio', kind: 'lift' as const }, ...at('~6:30 PM', meal(3)), ...at('~9:45 PM', meal(4))]
+      : [...at('After class', meal(2)), { time: 'Until 5:30 PM', title: 'Athletics', kind: 'routine' as const }, { time: '5:50 PM', title: lift, detail: 'about an hour', kind: 'lift' as const }, ...at('~7:00 PM', meal(3)), ...at('~9:45 PM', meal(4))]),
+    { time: '8:00 PM', title: 'Study hall', detail: 'until 9:30, or until work is done', kind: 'routine' },
+    { time: '10:45 PM', title: 'Lights out', detail: 'by 11:30 at the latest', kind: 'routine' },
+  ]
+  const slots = list.sort((a, b) => minutes(a.time) - minutes(b.time))
+  const dot: Record<Slot['kind'], string> = {
+    routine: 'bg-white/30',
+    meal: 'bg-chrome shadow-[0_0_10px_rgb(255_255_255_/_0.6)]',
+    lift: 'bg-mint shadow-[0_0_10px_rgb(61_220_151_/_0.7)]',
+    club: 'bg-white/60',
+  }
+  return (
+    <section className="card p-4">
+      <p className="mb-3 text-xs text-dim">
+        {weekday} · {dayType} day · your usual times
+      </p>
+      <ol className="relative ml-1.5 space-y-3.5 border-l border-line pl-5">
+        {slots.map((s, i) => (
+          <li key={i} className="relative">
+            <span className={`absolute -left-[25px] top-1.5 h-2.5 w-2.5 rounded-full ${dot[s.kind]}`} />
+            <p className="text-[11px] font-semibold uppercase tracking-widest text-dim">{s.time}</p>
+            {s.meal ? (
+              <>
+                <p className="font-semibold">{s.meal.name.split(':')[0]}</p>
+                <p className="text-sm text-dim">{s.meal.items.map((m) => `${m.food.split(' (')[0]}${m.amount !== null ? ` ${Number(m.amount)}` : ''}`).join(' · ')}</p>
+                {s.meal.name.includes(':') && <p className="text-xs text-dim/80">{s.meal.name.slice(s.meal.name.indexOf(':') + 1).trim()}</p>}
+              </>
+            ) : (
+              <>
+                <p className={`font-semibold ${s.kind === 'lift' ? 'text-mint' : ''}`}>{s.title}</p>
+                {s.detail && <p className="text-sm text-dim">{s.detail}</p>}
+              </>
+            )}
+          </li>
+        ))}
+      </ol>
+    </section>
   )
 }
