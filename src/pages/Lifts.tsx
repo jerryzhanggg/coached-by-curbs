@@ -53,7 +53,7 @@ export default function Lifts() {
           </button>
         ))}
       </div>
-      <ul className="space-y-3">
+      <ul className="space-y-3 lg:grid lg:grid-cols-2 lg:gap-3 lg:space-y-0">
         {shown.map((l, i) => {
           const history = data.sets.filter((s) => s.lift_id === l.id && s.weight_lb !== null).map((s) => Number(s.weight_lb))
           return (

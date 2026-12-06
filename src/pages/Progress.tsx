@@ -24,7 +24,7 @@ export default function Progress() {
         )}
       </section>
       <p className="text-xs text-dim">Weeks run Sunday–Saturday and count once they have 4 weigh-ins.</p>
-      <ul className="space-y-3">
+      <ul className="space-y-3 lg:grid lg:grid-cols-2 lg:gap-3 lg:space-y-0">
         {[...weeks].reverse().map((w) => (
           <li key={w.start} className="card p-4">
             <div className="flex items-center justify-between gap-3">

@@ -1,11 +1,26 @@
+import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
+
+/** True on a laptop-sized screen, so charts draw wider instead of scaling up. */
+function useWide() {
+  const q = '(min-width: 1024px)'
+  const [wide, setWide] = useState(() => typeof window !== 'undefined' && window.matchMedia(q).matches)
+  useEffect(() => {
+    const m = window.matchMedia(q)
+    const on = () => setWide(m.matches)
+    m.addEventListener('change', on)
+    return () => m.removeEventListener('change', on)
+  }, [])
+  return wide
+}
 
 type Point = { x: string; y: number }
 
 /** Daily weigh-ins as faint dots, weekly averages as a glowing line that draws itself in. */
 export function TrendChart({ daily, weekly, height = 180 }: { daily: Point[]; weekly: Point[]; height?: number }) {
-  const W = 340
-  const H = height
+  const wide = useWide()
+  const W = wide ? 900 : 340
+  const H = wide ? Math.round(height * 1.2) : height
   const pad = { l: 30, r: 8, t: 10, b: 20 }
   const all = [...daily, ...weekly]
   if (all.length < 2) return <p className="py-6 text-center text-sm text-dim">Log a few weigh-ins to see your trend.</p>

@@ -45,7 +45,7 @@ export default function Log() {
   return (
     <div>
       <PageTitle right={<GlowButton onClick={() => setEditing(today ?? { date: todayISO() })}>{today ? 'Edit today' : '+ Today'}</GlowButton>}>Daily log</PageTitle>
-      <ul className="space-y-2">
+      <ul className="space-y-2 lg:grid lg:grid-cols-2 lg:gap-2 lg:space-y-0">
         {data.map((r) => (
           <li key={r.id}>
             <button type="button" onClick={() => setEditing(r)} className={`card flex w-full items-center justify-between gap-3 px-4 py-3 text-left ${r.date === todayISO() ? 'card-hot' : ''}`}>

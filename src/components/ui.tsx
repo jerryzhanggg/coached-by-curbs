@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { X } from 'lucide-react'
 import type { Tone } from '../lib/weeks'
 import mark from '../assets/mark.svg'
+import { RevealText } from './Flair'
 
 export function Logo({ className = 'h-9' }: { className?: string }) {
   return <img src={mark} alt="Coached by Curbs" className={`breathe w-auto ${className}`} />
@@ -12,7 +13,7 @@ export function Logo({ className = 'h-9' }: { className?: string }) {
 export function PageTitle({ children, right }: { children: ReactNode; right?: ReactNode }) {
   return (
     <div className="mb-4 flex items-end justify-between gap-3">
-      <h1 className="font-display text-2xl font-bold tracking-wide">{children}</h1>
+      <h1 className="font-display text-2xl font-bold tracking-wide lg:text-3xl">{typeof children === 'string' ? <RevealText text={children} /> : children}</h1>
       {right}
     </div>
   )
@@ -153,11 +154,12 @@ export function EditSheet({
       {open && (
         <>
           <motion.div className="fixed inset-0 z-40 bg-black/60" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
+          <div className="pointer-events-none fixed inset-0 z-50 flex items-end justify-center lg:items-center">
           <motion.div
-            className="pb-safe fixed inset-x-0 bottom-0 z-50 mx-auto max-h-[88vh] max-w-lg overflow-y-auto rounded-t-3xl border-t border-white/20 bg-panel shadow-[0_-10px_40px_-10px_rgb(255_255_255_/_0.25)]"
-            initial={{ y: '100%' }}
-            animate={{ y: 0 }}
-            exit={{ y: '100%' }}
+            className="pb-safe pointer-events-auto max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-t-3xl border-t border-white/20 bg-panel shadow-[0_-10px_40px_-10px_rgb(255_255_255_/_0.25)] lg:rounded-3xl lg:border"
+            initial={{ y: '100%', opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: '100%', opacity: 0 }}
             transition={{ type: 'spring', damping: 30, stiffness: 320 }}
           >
             <form
@@ -197,6 +199,7 @@ export function EditSheet({
               </div>
             </form>
           </motion.div>
+          </div>
         </>
       )}
     </AnimatePresence>

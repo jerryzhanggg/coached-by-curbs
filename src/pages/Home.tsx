@@ -8,6 +8,7 @@ import { buildWeeks, coachNote, toneOf } from '../lib/weeks'
 import { fmt, fmtInt, fmtSigned, msToCheckIn, niceDate, todayISO, todayName } from '../lib/format'
 import { GlowButton, Loading, Pill, useData } from '../components/ui'
 import { TrendChart } from '../components/TrendChart'
+import { RevealText } from '../components/Flair'
 
 async function load() {
   const [logs, split, targets] = await Promise.all([
@@ -58,16 +59,16 @@ export default function Home() {
   const recent = data.logs.slice(-28)
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-end justify-between">
+    <div className="space-y-4 lg:grid lg:grid-cols-2 lg:gap-4 lg:space-y-0">
+      <div className="flex items-end justify-between lg:col-span-2">
         <div>
           <p className="text-sm text-dim">{niceDate(todayISO(), true)}</p>
-          <h1 className="font-display text-3xl font-bold">Hey Jerry</h1>
+          <h1 className="font-display text-3xl font-bold lg:text-4xl"><RevealText text="Hey Jerry" /></h1>
         </div>
         <GlowButton onClick={() => navigate('/log')}>{loggedToday ? 'Logged ✓' : 'Log today'}</GlowButton>
       </div>
 
-      <motion.section className="card card-hot p-5" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
+      <motion.section className="card card-hot p-5 lg:col-span-2" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-xs font-semibold uppercase tracking-widest text-dim">Weekly average</p>
@@ -96,7 +97,7 @@ export default function Home() {
         {current && <p className="mt-3 text-center text-xs text-dim">This week: {current.weighIns} of 4 weigh-ins · avg so far {fmt(current.avg)} lb</p>}
       </section>
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-3 lg:col-span-2 lg:grid-cols-2 lg:gap-4">
         <Link to="/plan" className="card p-4">
           <p className="text-xs font-semibold uppercase tracking-widest text-dim">Today</p>
           <p className="mt-1 font-semibold">{today?.workout ?? '—'}</p>

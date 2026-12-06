@@ -49,7 +49,7 @@ function Training({ split, reload }: { split: SplitDay[]; reload: () => void }) 
   const today = todayName()
   return (
     <>
-      <ul className="space-y-2">
+      <ul className="space-y-2 lg:grid lg:grid-cols-2 lg:gap-2 lg:space-y-0">
         {split.map((d) => (
           <li key={d.id}>
             <button type="button" onClick={() => setEditing(d)} className={`card flex w-full items-center justify-between gap-3 px-4 py-3 text-left ${d.day === today ? 'card-hot' : ''}`}>
@@ -124,7 +124,7 @@ function Meals({ meals, targets, todayCarb, reload }: { meals: MealItem[]; targe
         <span>{fmtInt(target?.kcal)} kcal · {fmtInt(target?.protein_g)}P · {fmtInt(target?.carbs_g)}C · {fmtInt(target?.fat_g)}F</span>
         {isToday && <span className="font-semibold text-mint">{done}/{groups.length} eaten</span>}
       </div>
-      <div className="space-y-3">
+      <div className="space-y-3 lg:grid lg:grid-cols-2 lg:items-start lg:gap-3 lg:space-y-0">
         {groups.map((g, i) => {
           const [title, sub] = g.name.includes(':') ? [g.name.slice(0, g.name.indexOf(':')), g.name.slice(g.name.indexOf(':') + 1).trim()] : [g.name, '']
           const key = `${day}|${g.name}`
@@ -211,7 +211,7 @@ function Targets({ targets, reload }: { targets: Target[]; reload: () => void })
   const ordered = DAY_TYPES.map((d) => targets.find((t) => t.day_type === d)).filter((t): t is Target => Boolean(t))
   return (
     <>
-      <div className="space-y-3">
+      <div className="space-y-3 lg:grid lg:grid-cols-3 lg:gap-3 lg:space-y-0">
         {ordered.map((t) => (
           <button key={t.day_type} type="button" onClick={() => setEditing(t)} className="card block w-full p-4 text-left">
             <div className="flex items-center justify-between">
