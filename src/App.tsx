@@ -53,7 +53,7 @@ function Shell() {
       {/* Desktop: a sidebar instead of the phone tab bar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-line bg-ink/70 px-5 py-8 backdrop-blur-xl lg:flex">
         <NavLink to="/" aria-label="Home" className="mb-10 block">
-          <Logo className="h-14" />
+          <Logo className="h-10" />
         </NavLink>
         <nav className="flex flex-1 flex-col gap-1">
           {TABS.map(({ to, label, icon: Icon }) => (
@@ -77,7 +77,7 @@ function Shell() {
         <header className="pt-safe sticky top-0 z-30 bg-ink/60 backdrop-blur-xl">
           <div className="mx-auto flex max-w-lg items-center justify-between px-5 py-3 lg:hidden">
             <NavLink to="/" aria-label="Home">
-              <Logo className="h-8" />
+              <Logo className="h-7" />
             </NavLink>
             <button type="button" onClick={() => void supabase.auth.signOut()} className="rounded-full p-2 text-dim hover:text-text" aria-label="Sign out">
               <LogOut size={18} />

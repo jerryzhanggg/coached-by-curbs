@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion'
-import mark from '../assets/mark.svg'
+import katana from '../assets/katana.svg'
 
 /**
  * The katana that glides across the top of the page every so often, leaving a few sparkles,
@@ -24,7 +24,7 @@ export function FloatingKatana() {
             />
           ))}
         </div>
-        <img src={mark} alt="" className="h-8 w-auto opacity-90 drop-shadow-[0_0_10px_rgb(255_255_255_/_0.5)]" />
+        <img src={katana} alt="" className="h-3 w-auto opacity-90 drop-shadow-[0_0_10px_rgb(255_255_255_/_0.5)]" />
       </motion.div>
     </div>
   )

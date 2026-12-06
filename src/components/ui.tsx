@@ -3,11 +3,11 @@ import type { ReactNode } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { X } from 'lucide-react'
 import type { Tone } from '../lib/weeks'
-import mark from '../assets/mark.svg'
+import wordmark from '../assets/wordmark.png'
 import { RevealText } from './Flair'
 
 export function Logo({ className = 'h-9' }: { className?: string }) {
-  return <img src={mark} alt="Coached by Curbs" className={`breathe w-auto ${className}`} />
+  return <img src={wordmark} alt="Curbs" className={`breathe w-auto ${className}`} />
 }
 
 export function PageTitle({ children, right }: { children: ReactNode; right?: ReactNode }) {
