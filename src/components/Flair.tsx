@@ -151,7 +151,16 @@ const LINES = ['COACHED BY CURBS', 'SELF-COACHED', 'EST. 2026', 'TRUST THE WEEKL
 export function Ticker() {
   const row = LINES.join('  ✦  ') + '  ✦  '
   return (
-    <div aria-hidden className="relative overflow-hidden border-y border-line bg-ink/50 py-1.5">
+    <div
+      aria-hidden
+      className="relative cursor-pointer select-none overflow-hidden border-y border-line bg-ink/50 py-1.5"
+      onPointerDown={(e) => {
+        const strip = e.currentTarget.firstElementChild
+        strip?.classList.add('ticker-fast')
+        if (navigator.vibrate) navigator.vibrate(10)
+        setTimeout(() => strip?.classList.remove('ticker-fast'), 2500)
+      }}
+    >
       <div className="ticker flex w-max whitespace-nowrap font-display text-[11px] font-semibold tracking-[0.3em] text-dim">
         <span className="px-2">{row}</span>
         <span className="px-2">{row}</span>

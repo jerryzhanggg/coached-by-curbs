@@ -6,6 +6,7 @@ import { ChartLine, Dumbbell, House, LogOut, NotebookPen, Salad } from 'lucide-r
 import { supabase } from './lib/supabase'
 import { Logo } from './components/ui'
 import { FloatingOrb, Ticker } from './components/Flair'
+import { Fidgets } from './components/Fidgets'
 import Login from './pages/Login'
 import Home from './pages/Home'
 import Log from './pages/Log'
@@ -50,6 +51,7 @@ function Shell() {
   return (
     <>
       <FloatingOrb />
+      <Fidgets />
       {/* Desktop: a sidebar instead of the phone tab bar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-line bg-ink/70 px-5 py-8 backdrop-blur-xl lg:flex">
         <NavLink to="/" aria-label="Home" className="mb-10 block">

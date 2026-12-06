@@ -5,9 +5,21 @@ import { X } from 'lucide-react'
 import type { Tone } from '../lib/weeks'
 import wordmark from '../assets/wordmark.png'
 import { RevealText } from './Flair'
+import { buzz, replay } from './Fidgets'
 
 export function Logo({ className = 'h-9' }: { className?: string }) {
-  return <img src={wordmark} alt="Curbs" className={`breathe w-auto ${className}`} />
+  return (
+    <img
+      src={wordmark}
+      alt="Curbs"
+      draggable={false}
+      onPointerDown={(e) => {
+        replay(e.currentTarget, 'logo-spin')
+        buzz([8, 40, 8])
+      }}
+      className={`breathe w-auto select-none ${className}`}
+    />
+  )
 }
 
 export function PageTitle({ children, right }: { children: ReactNode; right?: ReactNode }) {

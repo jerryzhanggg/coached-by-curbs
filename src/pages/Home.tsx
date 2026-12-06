@@ -9,6 +9,28 @@ import { fmt, fmtInt, fmtSigned, msToCheckIn, niceDate, todayISO, todayName } fr
 import { GlowButton, Loading, Pill, useData } from '../components/ui'
 import { TrendChart } from '../components/TrendChart'
 import { RevealText } from '../components/Flair'
+import { buzz, replay } from '../components/Fidgets'
+
+/** The number, which spins up from zero again whenever you tap it. */
+function CountUp({ value }: { value: number }) {
+  const [shown, setShown] = useState(value)
+  function spin() {
+    buzz([6, 30, 6])
+    const start = performance.now()
+    const tick = (now: number) => {
+      const p = Math.min((now - start) / 900, 1)
+      const eased = 1 - Math.pow(1 - p, 4)
+      setShown(value * eased)
+      if (p < 1) requestAnimationFrame(tick)
+    }
+    requestAnimationFrame(tick)
+  }
+  return (
+    <span className="cursor-pointer select-none tabular-nums" onPointerDown={spin}>
+      {shown.toFixed(1)}
+    </span>
+  )
+}
 
 async function load() {
   const [logs, split, targets] = await Promise.all([
@@ -35,7 +57,14 @@ function Countdown() {
   return (
     <div className="grid grid-cols-4 gap-2">
       {parts.map(([v, l]) => (
-        <div key={l} className="rounded-2xl border border-line bg-ink/60 py-2 text-center">
+        <div
+          key={l}
+          className="cursor-pointer select-none rounded-2xl border border-line bg-ink/60 py-2 text-center"
+          onPointerDown={(e) => {
+            replay(e.currentTarget, 'flip')
+            buzz(8)
+          }}
+        >
           <div className="font-display text-2xl font-bold tabular-nums text-chrome glow-text">{String(v).padStart(2, '0')}</div>
           <div className="text-[10px] font-semibold uppercase tracking-widest text-dim">{l}</div>
         </div>
@@ -72,7 +101,7 @@ export default function Home() {
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-xs font-semibold uppercase tracking-widest text-dim">Weekly average</p>
-            <p className="font-display text-4xl font-bold text-mint glow-text">{latest ? fmt(latest.avg) : '—'}<span className="ml-1 text-lg text-dim">lb</span></p>
+            <p className="font-display text-4xl font-bold text-mint glow-text">{latest ? <CountUp value={latest.avg as number} /> : '—'}<span className="ml-1 text-lg text-dim">lb</span></p>
             <p className="text-sm text-dim">{latest ? `${latest.label} · ${latest.change === null ? 'baseline' : `${fmtSigned(latest.change)} lb vs last week`}` : 'Need 4 weigh-ins'}</p>
           </div>
           {latest && <Pill tone={toneOf(latest.status)}>{latest.status}</Pill>}
