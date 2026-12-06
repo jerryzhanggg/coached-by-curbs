@@ -27,12 +27,13 @@ const TONES: Record<Tone, string> = {
 }
 
 export function Pill({ tone, children }: { tone: Tone; children: ReactNode }) {
-  return <span className={`inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${TONES[tone]}`}>{children}</span>
+  return <span className={`pill inline-flex cursor-default items-center whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${TONES[tone]}`}>{children}</span>
 }
 
 export function GlowButton({ children, onClick, type = 'button', disabled }: { children: ReactNode; onClick?: () => void; type?: 'button' | 'submit'; disabled?: boolean }) {
   return (
     <motion.button
+      whileHover={{ scale: 1.05, y: -2 }}
       whileTap={{ scale: 0.96 }}
       type={type}
       onClick={onClick}

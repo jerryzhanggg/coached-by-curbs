@@ -114,6 +114,32 @@ textarea {
   padding-top: env(safe-area-inset-top);
 }
 
+/* Mac and other mouse devices: things lift and glow under the cursor */
+@media (hover: hover) and (pointer: fine) {
+  .card {
+    transition:
+      transform 0.25s ease,
+      border-color 0.3s ease,
+      box-shadow 0.3s ease;
+  }
+  .card:hover {
+    transform: translateY(-3px);
+    border-color: rgb(255 255 255 / 0.22);
+    box-shadow: 0 14px 36px -14px rgb(255 255 255 / 0.35);
+  }
+  .pill {
+    transition:
+      transform 0.2s ease,
+      box-shadow 0.2s ease,
+      filter 0.2s ease;
+  }
+  .pill:hover {
+    transform: translateY(-2px) scale(1.07);
+    filter: brightness(1.25);
+    box-shadow: 0 0 22px -3px currentColor;
+  }
+}
+
 /* Scrolling ticker */
 .ticker {
   animation: ticker 40s linear infinite;
