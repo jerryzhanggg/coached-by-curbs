@@ -33,9 +33,9 @@ export default function Login() {
         </div>
       </motion.div>
       <form onSubmit={submit} className="card space-y-3 p-5">
-        <input className="w-full rounded-xl border border-line bg-ink/70 px-3 py-3 outline-none focus:border-mint/60" type="email" autoComplete="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+        <input className="w-full rounded-xl border border-line bg-ink/70 px-3 py-3 outline-none focus:border-white/50" type="email" autoComplete="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required />
         <input
-          className="w-full rounded-xl border border-line bg-ink/70 px-3 py-3 outline-none focus:border-mint/60"
+          className="w-full rounded-xl border border-line bg-ink/70 px-3 py-3 outline-none focus:border-white/50"
           type="password"
           autoComplete={mode === 'in' ? 'current-password' : 'new-password'}
           placeholder="Password"

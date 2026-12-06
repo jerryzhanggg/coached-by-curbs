@@ -136,7 +136,7 @@ function Meals({ meals, targets, todayCarb, reload }: { meals: MealItem[]; targe
                   type="button"
                   aria-label={ate ? 'Mark not eaten' : 'Mark eaten'}
                   onClick={() => setEaten(ate ? eaten.filter((k) => k !== key) : [...eaten, key])}
-                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${ate ? 'glow-btn bg-mint text-mint-ink' : 'border border-mint/40 text-mint'}`}
+                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${ate ? 'glow-btn bg-mint text-mint-ink' : 'border border-white/25 text-dim'}`}
                 >
                   {ate ? <Check size={15} /> : i + 1}
                 </button>
@@ -216,7 +216,7 @@ function Targets({ targets, reload }: { targets: Target[]; reload: () => void })
           <button key={t.day_type} type="button" onClick={() => setEditing(t)} className="card block w-full p-4 text-left">
             <div className="flex items-center justify-between">
               <p className="font-display text-lg font-bold">{t.day_type} day</p>
-              <p className="font-display text-2xl font-bold text-mint glow-text">{fmtInt(t.kcal)}<span className="ml-1 text-xs text-dim">kcal</span></p>
+              <p className="font-display text-2xl font-bold text-chrome glow-text">{fmtInt(t.kcal)}<span className="ml-1 text-xs text-dim">kcal</span></p>
             </div>
             <div className="mt-3 grid grid-cols-3 gap-2 text-center">
               {[['Protein', t.protein_g], ['Carbs', t.carbs_g], ['Fat', t.fat_g]].map(([l, v]) => (

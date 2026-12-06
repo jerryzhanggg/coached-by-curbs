@@ -35,7 +35,7 @@ function Countdown() {
     <div className="grid grid-cols-4 gap-2">
       {parts.map(([v, l]) => (
         <div key={l} className="rounded-2xl border border-line bg-ink/60 py-2 text-center">
-          <div className="font-display text-2xl font-bold tabular-nums text-mint glow-text">{String(v).padStart(2, '0')}</div>
+          <div className="font-display text-2xl font-bold tabular-nums text-chrome glow-text">{String(v).padStart(2, '0')}</div>
           <div className="text-[10px] font-semibold uppercase tracking-widest text-dim">{l}</div>
         </div>
       ))}
@@ -82,7 +82,7 @@ export default function Home() {
       </motion.section>
 
       <section className="card p-5">
-        <div className="mb-2 flex items-center gap-2 text-mint">
+        <div className="mb-2 flex items-center gap-2 text-chrome">
           <Sparkles size={16} />
           <p className="text-xs font-bold uppercase tracking-widest">Coach’s note</p>
         </div>

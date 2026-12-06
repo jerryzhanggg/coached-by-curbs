@@ -56,7 +56,7 @@ export default function Log() {
                 </p>
               </div>
               <div className="flex items-center gap-2">
-                {r.photos_taken && <Camera size={14} className="text-mint" />}
+                {r.photos_taken && <Camera size={14} className="text-chrome" />}
                 <span className="font-display text-lg font-bold tabular-nums">{fmt(r.weight_lb)}</span>
               </div>
             </button>

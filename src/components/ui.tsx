@@ -36,7 +36,7 @@ export function GlowButton({ children, onClick, type = 'button', disabled }: { c
       type={type}
       onClick={onClick}
       disabled={disabled}
-      className="glow-btn inline-flex items-center justify-center gap-2 rounded-full bg-mint px-4 py-2.5 text-sm font-bold text-mint-ink disabled:opacity-50"
+      className="glow-btn inline-flex items-center justify-center gap-2 chrome-fill rounded-full px-4 py-2.5 text-sm font-bold text-chrome-ink disabled:opacity-50"
     >
       {children}
     </motion.button>
@@ -51,9 +51,9 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
           key={o.value}
           type="button"
           onClick={() => onChange(o.value)}
-          className={`relative flex-1 rounded-2xl py-2 text-sm font-semibold transition-colors ${o.value === value ? 'text-mint-ink' : 'text-dim'}`}
+          className={`relative flex-1 rounded-2xl py-2 text-sm font-semibold transition-colors ${o.value === value ? 'text-chrome-ink' : 'text-dim'}`}
         >
-          {o.value === value && <motion.span layoutId={`seg-${options.map((x) => x.value).join()}`} className="glow-btn absolute inset-0 rounded-2xl bg-mint" />}
+          {o.value === value && <motion.span layoutId={`seg-${options.map((x) => x.value).join()}`} className="glow-btn chrome-fill absolute inset-0 rounded-2xl" />}
           <span className="relative">{o.label}</span>
         </button>
       ))}
@@ -154,7 +154,7 @@ export function EditSheet({
         <>
           <motion.div className="fixed inset-0 z-40 bg-black/60" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
           <motion.div
-            className="pb-safe fixed inset-x-0 bottom-0 z-50 mx-auto max-h-[88vh] max-w-lg overflow-y-auto rounded-t-3xl border-t border-mint/30 bg-panel shadow-[0_-10px_40px_-10px_rgb(61_220_151_/_0.35)]"
+            className="pb-safe fixed inset-x-0 bottom-0 z-50 mx-auto max-h-[88vh] max-w-lg overflow-y-auto rounded-t-3xl border-t border-white/20 bg-panel shadow-[0_-10px_40px_-10px_rgb(255_255_255_/_0.25)]"
             initial={{ y: '100%' }}
             animate={{ y: 0 }}
             exit={{ y: '100%' }}
@@ -204,12 +204,12 @@ export function EditSheet({
 }
 
 function FieldInput({ field, value, onChange }: { field: Field; value: string | boolean | undefined; onChange: (v: string | boolean) => void }) {
-  const base = 'w-full rounded-xl border border-line bg-ink/70 px-3 py-2.5 outline-none focus:border-mint/60 focus:shadow-[0_0_0_3px_rgb(61_220_151_/_0.15)]'
+  const base = 'w-full rounded-xl border border-line bg-ink/70 px-3 py-2.5 outline-none focus:border-white/50 focus:shadow-[0_0_0_3px_rgb(255_255_255_/_0.1)]'
   if (field.type === 'checkbox')
     return (
       <label className="flex items-center justify-between rounded-xl border border-line bg-ink/70 px-3 py-3">
         <span className="text-sm">{field.label}</span>
-        <input type="checkbox" checked={value === true} onChange={(e) => onChange(e.target.checked)} className="h-5 w-5 accent-[#3ddc97]" />
+        <input type="checkbox" checked={value === true} onChange={(e) => onChange(e.target.checked)} className="h-5 w-5 accent-[#e9ebee]" />
       </label>
     )
   return (

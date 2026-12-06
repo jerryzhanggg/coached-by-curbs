@@ -75,11 +75,11 @@ function Shell() {
       <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-line bg-ink/80 backdrop-blur-xl">
         <div className="mx-auto flex max-w-lg justify-around px-2 pt-2">
           {TABS.map(({ to, label, icon: Icon }) => (
-            <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `relative flex w-16 flex-col items-center gap-1 pb-2 text-[11px] font-semibold ${isActive ? 'text-mint' : 'text-dim'}`}>
+            <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `relative flex w-16 flex-col items-center gap-1 pb-2 text-[11px] font-semibold ${isActive ? 'text-chrome' : 'text-dim'}`}>
               {({ isActive }) => (
                 <>
-                  {isActive && <motion.span layoutId="tab-glow" className="absolute -top-2 h-0.5 w-8 rounded-full bg-mint shadow-[0_0_12px_2px_rgb(61_220_151_/_0.7)]" />}
-                  <Icon size={22} className={isActive ? 'drop-shadow-[0_0_8px_rgb(61_220_151_/_0.8)]' : ''} />
+                  {isActive && <motion.span layoutId="tab-glow" className="absolute -top-2 h-0.5 w-8 rounded-full bg-chrome shadow-[0_0_12px_2px_rgb(255_255_255_/_0.6)]" />}
+                  <Icon size={22} className={isActive ? 'drop-shadow-[0_0_8px_rgb(255_255_255_/_0.7)]' : ''} />
                   {label}
                 </>
               )}

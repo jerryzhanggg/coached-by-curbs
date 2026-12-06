@@ -15,6 +15,8 @@
   --color-mint: #3ddc97;
   --color-mint-deep: #18664e;
   --color-mint-ink: #0d2b20;
+  --color-chrome: #e9ebee;
+  --color-chrome-ink: #111216;
   --color-warn: #f5c542;
   --color-bad: #ff8a8a;
 }
@@ -42,8 +44,8 @@ textarea {
   pointer-events: none;
   z-index: 0;
   background:
-    radial-gradient(closest-side at 30% 40%, rgb(24 102 78 / 0.55), transparent),
-    radial-gradient(closest-side at 72% 28%, rgb(61 220 151 / 0.16), transparent);
+    radial-gradient(closest-side at 30% 40%, rgb(200 205 212 / 0.16), transparent),
+    radial-gradient(closest-side at 72% 28%, rgb(24 102 78 / 0.32), transparent);
   filter: blur(10px);
   animation: aurora 22s ease-in-out infinite;
 }
@@ -61,13 +63,13 @@ textarea {
 /* Glows */
 .glow-text {
   text-shadow:
-    0 0 18px rgb(61 220 151 / 0.55),
-    0 0 2px rgb(61 220 151 / 0.6);
+    0 0 18px rgb(255 255 255 / 0.45),
+    0 0 2px rgb(255 255 255 / 0.5);
 }
 .glow-btn {
   box-shadow:
-    0 0 0 1px rgb(61 220 151 / 0.5),
-    0 0 24px -4px rgb(61 220 151 / 0.65);
+    0 0 0 1px rgb(255 255 255 / 0.55),
+    0 0 24px -4px rgb(255 255 255 / 0.55);
 }
 .breathe {
   animation: breathe 4s ease-in-out infinite;
@@ -90,9 +92,12 @@ textarea {
     border-color 0.3s ease,
     box-shadow 0.3s ease;
 }
+.chrome-fill {
+  background: linear-gradient(180deg, #ffffff 0%, #d9dce0 45%, #a9aeb5 55%, #eef0f2 100%);
+}
 .card-hot {
-  border-color: rgb(61 220 151 / 0.35);
-  box-shadow: 0 0 32px -12px rgb(61 220 151 / 0.6);
+  border-color: rgb(255 255 255 / 0.28);
+  box-shadow: 0 0 32px -12px rgb(255 255 255 / 0.45);
 }
 
 .no-scrollbar::-webkit-scrollbar {

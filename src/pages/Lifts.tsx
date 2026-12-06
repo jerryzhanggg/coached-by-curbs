@@ -48,7 +48,7 @@ export default function Lifts() {
       <PageTitle right={<GlowButton onClick={() => setEditing({})}><Plus size={16} /> Lift</GlowButton>}>Lifts</PageTitle>
       <div className="no-scrollbar mb-4 flex gap-2 overflow-x-auto">
         {CHIPS.map((c) => (
-          <button key={c} type="button" onClick={() => setChip(c)} className={`rounded-full px-4 py-1.5 text-sm font-semibold ${c === chip ? 'glow-btn bg-mint text-mint-ink' : 'border border-line text-dim'}`}>
+          <button key={c} type="button" onClick={() => setChip(c)} className={`rounded-full px-4 py-1.5 text-sm font-semibold ${c === chip ? 'glow-btn chrome-fill text-chrome-ink' : 'border border-line text-dim'}`}>
             {c}
           </button>
         ))}
@@ -75,12 +75,12 @@ export default function Lifts() {
                 </div>
                 <div className="flex items-center gap-2">
                   {l.video_url && (
-                    <a href={l.video_url} target="_blank" rel="noopener noreferrer" className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold ${isOwnVideo(l.video_url) ? 'bg-mint/15 text-mint ring-1 ring-mint/40' : 'border border-line text-dim'}`}>
+                    <a href={l.video_url} target="_blank" rel="noopener noreferrer" className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold ${isOwnVideo(l.video_url) ? 'bg-white/10 text-chrome ring-1 ring-white/30' : 'border border-line text-dim'}`}>
                       {isOwnVideo(l.video_url) ? <Star size={13} /> : <Play size={13} />}
                       {isOwnVideo(l.video_url) ? 'Your video' : 'Form'}
                     </a>
                   )}
-                  <button type="button" onClick={() => setLogging(l)} className="inline-flex items-center gap-1 rounded-full border border-mint/40 px-3 py-1 text-xs font-semibold text-mint">
+                  <button type="button" onClick={() => setLogging(l)} className="inline-flex items-center gap-1 rounded-full border border-white/30 px-3 py-1 text-xs font-semibold text-chrome">
                     <TrendingUp size={13} /> Log set
                   </button>
                 </div>
