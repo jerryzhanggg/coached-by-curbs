@@ -88,18 +88,25 @@ function Shell() {
           <Ticker />
         </header>
         <main className="mx-auto w-full max-w-lg flex-1 px-4 pb-32 pt-4 lg:max-w-5xl lg:px-10 lg:pb-12 lg:pt-8">
+          {location.pathname === '/' ? (
+            // The 3D Home is full-screen and fixed, so it skips the page-slide wrapper
+            <Routes location={location}>
+              <Route path="/" element={<Home />} />
+            </Routes>
+          ) : (
           <AnimatePresence mode="wait">
-            <motion.div key={location.pathname} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.22 }}>
-              <Routes location={location}>
-                <Route path="/" element={<Home />} />
-                <Route path="/log" element={<Log />} />
-                <Route path="/progress" element={<Progress />} />
-                <Route path="/lifts" element={<Lifts />} />
-                <Route path="/plan" element={<Plan />} />
-                <Route path="*" element={<Home />} />
-              </Routes>
-            </motion.div>
-          </AnimatePresence>
+              <motion.div key={location.pathname} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.22 }}>
+                <Routes location={location}>
+                  <Route path="/" element={<Home />} />
+                  <Route path="/log" element={<Log />} />
+                  <Route path="/progress" element={<Progress />} />
+                  <Route path="/lifts" element={<Lifts />} />
+                  <Route path="/plan" element={<Plan />} />
+                  <Route path="*" element={<Home />} />
+                </Routes>
+              </motion.div>
+            </AnimatePresence>
+          )}
         </main>
       </div>
 

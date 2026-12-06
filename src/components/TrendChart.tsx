@@ -17,8 +17,8 @@ function useWide() {
 type Point = { x: string; y: number }
 
 /** Daily weigh-ins as faint dots, weekly averages as a glowing line that draws itself in. */
-export function TrendChart({ daily, weekly, height = 180 }: { daily: Point[]; weekly: Point[]; height?: number }) {
-  const wide = useWide()
+export function TrendChart({ daily, weekly, height = 180, narrow = false }: { daily: Point[]; weekly: Point[]; height?: number; narrow?: boolean }) {
+  const wide = useWide() && !narrow
   const W = wide ? 900 : 340
   const H = wide ? Math.round(height * 1.2) : height
   const pad = { l: 30, r: 8, t: 10, b: 20 }

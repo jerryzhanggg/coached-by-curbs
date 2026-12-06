@@ -140,6 +140,31 @@ textarea {
   }
 }
 
+/* 3D Home labels */
+.space-label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  white-space: nowrap;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: var(--color-text);
+  background: rgb(0 0 0 / 0.45);
+  border: 1px solid var(--color-line);
+  transition:
+    opacity 0.25s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+.space-label.hot {
+  border-color: rgb(255 255 255 / 0.6);
+  box-shadow: 0 0 14px rgb(255 255 255 / 0.35);
+}
+
 /* Fidgets */
 .fidget-layer {
   position: fixed;
