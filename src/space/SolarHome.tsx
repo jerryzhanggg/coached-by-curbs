@@ -93,7 +93,7 @@ export default function SolarHome() {
                 </span>
               )}
               {latest && <Pill tone={toneOf(latest.status)}>{latest.status}</Pill>}
-              <span className="hidden sm:inline">Drag to rotate · tap a planet · tap the black hole for today</span>
+              <span className="hidden sm:inline">Drag to rotate · tap a planet or Today</span>
                           </div>
           </motion.div>
         )}

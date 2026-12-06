@@ -210,7 +210,7 @@ export class SpaceScene {
     this.buildStars()
     this.buildShip()
     this.buildPlanets()
-    this.shipLabel = this.makeLabel(window.innerWidth < 640 ? 'TODAY' : 'BLACK HOLE · TODAY')
+    this.shipLabel = this.makeLabel('TODAY')
 
     this.composer = new EffectComposer(this.renderer)
     this.composer.addPass(new RenderPass(this.scene, this.camera))
