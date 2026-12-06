@@ -59,7 +59,7 @@ export function GlowButton({ children, onClick, type = 'button', disabled }: { c
 
 export function Segmented<T extends string>({ value, options, onChange }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
   return (
-    <div className="card flex gap-1 p-1">
+    <div className="card flex gap-1 p-1.5">
       {options.map((o) => (
         <button
           key={o.value}
@@ -176,7 +176,7 @@ export function EditSheet({
             transition={{ type: 'spring', damping: 30, stiffness: 320 }}
           >
             <form
-              className="space-y-4 p-5"
+              className="space-y-4 p-5 pb-7"
               onSubmit={(e) => {
                 e.preventDefault()
                 void run(() => onSave(values))
@@ -192,7 +192,7 @@ export function EditSheet({
                 <FieldInput key={f.key} field={f} value={values[f.key]} onChange={(v) => setValues((p) => ({ ...p, [f.key]: v }))} />
               ))}
               {err && <p className="text-sm text-bad">{err}</p>}
-              <div className="flex items-center justify-between gap-3 pt-2">
+              <div className="flex items-center justify-between gap-3 px-1 pt-2">
                 {onDelete ? (
                   confirming ? (
                     <button type="button" disabled={busy} onClick={() => void run(onDelete)} className="rounded-full bg-bad/20 px-4 py-2.5 text-sm font-bold text-bad">

@@ -134,7 +134,7 @@ function Meals({ meals, targets, todayCarb, reload }: { meals: MealItem[]; targe
           const key = `${day}|${g.name}`
           const ate = eaten.includes(key)
           return (
-            <motion.section key={g.name} className={`card overflow-hidden ${ate ? 'opacity-60' : ''}`} initial={{ opacity: 0, y: 8 }} animate={{ opacity: ate ? 0.6 : 1, y: 0 }} transition={{ delay: i * 0.04 }}>
+            <motion.section key={g.name} className={`card ${ate ? 'opacity-60' : ''}`} initial={{ opacity: 0, y: 8 }} animate={{ opacity: ate ? 0.6 : 1, y: 0 }} transition={{ delay: i * 0.04 }}>
               <div className="flex items-center gap-3 border-b border-line px-4 py-3">
                 <button
                   type="button"
@@ -152,7 +152,7 @@ function Meals({ meals, targets, todayCarb, reload }: { meals: MealItem[]; targe
               <ul className="divide-y divide-line">
                 {g.items.map((m) => (
                   <li key={m.id}>
-                    <button type="button" onClick={() => setEditing(m)} className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left text-sm hover:bg-white/5">
+                    <button type="button" onClick={() => setEditing(m)} className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left text-sm hover:bg-white/5 [li:last-child>&]:rounded-b-[20px]">
                       <span>{m.food}</span>
                       <span className="rounded-full bg-white/5 px-2.5 py-0.5 text-xs font-semibold tabular-nums">{m.amount === null ? '—' : Number(m.amount)}</span>
                     </button>
