@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
-import { ArrowRight, Minus, Plus, X } from 'lucide-react'
+import { ArrowRight, Minus, Plus, RotateCcw, X } from 'lucide-react'
 import { SpaceScene, PLANETS } from './Scene'
 import type { BodyKey } from './Scene'
 import wordmark from '../assets/wordmark.png'
@@ -93,7 +93,7 @@ export default function SolarHome() {
                 </span>
               )}
               {latest && <Pill tone={toneOf(latest.status)}>{latest.status}</Pill>}
-              <span className="hidden sm:inline">Tap a planet · tap the black hole for today</span>
+              <span className="hidden sm:inline">Drag to rotate · tap a planet · tap the black hole for today</span>
                           </div>
           </motion.div>
         )}
@@ -131,6 +131,9 @@ export default function SolarHome() {
           </button>
           <button type="button" aria-label="Zoom out" onClick={() => scene.current?.zoomBy(1.2)} className="pill grid h-9 w-9 place-items-center rounded-full text-dim hover:text-text">
             <Minus size={16} />
+          </button>
+          <button type="button" aria-label="Reset view" onClick={() => scene.current?.resetView()} className="pill grid h-9 w-9 place-items-center rounded-full text-dim hover:text-text">
+            <RotateCcw size={15} />
           </button>
         </div>
       )}

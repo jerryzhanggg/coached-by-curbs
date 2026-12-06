@@ -171,6 +171,10 @@ export class SpaceScene {
   private fit = 1
   private zoom = 1
   private fitY = 0
+  private yaw = 0
+  private pitch = 0
+  private drag: { id: number; x: number; y: number; moved: boolean } | null = null
+  private justDragged = 0
   private pinch: Map<number, { x: number; y: number }> = new Map()
   private pinchD = 0
   private target = new THREE.Vector3()
@@ -439,6 +443,7 @@ export class SpaceScene {
   }
 
   private onClick = (e: MouseEvent) => {
+    if (performance.now() - this.justDragged < 300) return
     const h = this.pick(e.clientX, e.clientY)
     if (h) this.opts.onSelect(h)
     else if (this.current) this.opts.onSelect(null)
@@ -449,6 +454,9 @@ export class SpaceScene {
     if (e.key === 'Escape') this.opts.onSelect(null)
     else if (/^[1-6]$/.test(e.key)) this.opts.onSelect(PLANETS[Number(e.key) - 1].key)
     else if (e.key === '0') this.opts.onSelect('ship')
+    else if (e.key === 'r' || e.key === 'R') this.resetView()
+    else if (e.key === 'ArrowLeft') this.yaw -= 0.25
+    else if (e.key === 'ArrowRight') this.yaw += 0.25
     else if (e.key === '-' || e.key === '_') this.zoomBy(1.15)
     else if (e.key === '=' || e.key === '+') this.zoomBy(1 / 1.15)
   }
@@ -509,11 +517,29 @@ export class SpaceScene {
     this.setZoom(this.zoom * Math.exp(e.deltaY * k))
   }
   private onPDown = (e: PointerEvent) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return
+    if (!this.drag) this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false }
     if (e.pointerType !== 'touch') return
     this.pinch.set(e.pointerId, { x: e.clientX, y: e.clientY })
-    if (this.pinch.size === 2) this.pinchD = this.pinchDist()
+    if (this.pinch.size === 2) {
+      this.pinchD = this.pinchDist()
+      this.drag = null
+    }
   }
   private onPMove = (e: PointerEvent) => {
+    // one finger / mouse drag spins and tilts the system (only in the overview)
+    if (this.drag && this.drag.id === e.pointerId && !this.current) {
+      const dx = e.clientX - this.drag.x
+      const dy = e.clientY - this.drag.y
+      if (!this.drag.moved && Math.hypot(dx, dy) > 6) this.drag.moved = true
+      if (this.drag.moved) {
+        this.yaw -= dx * 0.006
+        this.pitch = Math.min(0.9, Math.max(-0.28, this.pitch + dy * 0.004))
+        this.drag.x = e.clientX
+        this.drag.y = e.clientY
+        this.opts.container.style.cursor = 'grabbing'
+      }
+    }
     if (!this.pinch.has(e.pointerId)) return
     this.pinch.set(e.pointerId, { x: e.clientX, y: e.clientY })
     if (this.pinch.size === 2 && this.pinchD > 0 && !this.current) {
@@ -523,6 +549,11 @@ export class SpaceScene {
     }
   }
   private onPUp = (e: PointerEvent) => {
+    if (this.drag && this.drag.id === e.pointerId) {
+      if (this.drag.moved) this.justDragged = performance.now()
+      this.drag = null
+      this.opts.container.style.cursor = ''
+    }
     this.pinch.delete(e.pointerId)
     if (this.pinch.size < 2) this.pinchD = 0
   }
@@ -535,6 +566,11 @@ export class SpaceScene {
     try { localStorage.setItem('curbs-zoom', String(this.zoom)) } catch { /* ignore */ }
   }
   zoomBy(f: number) { this.setZoom(this.zoom * f) }
+  resetView() {
+    this.yaw = 0
+    this.pitch = 0
+    this.setZoom(1)
+  }
 
   // ----- loop -----
   private tmp = new THREE.Vector3()
@@ -612,8 +648,10 @@ export class SpaceScene {
     // camera
     const panelOpen = this.current !== null
     if (!this.current || this.current === 'ship') {
-      this.target.copy(this.home).multiplyScalar(this.fit * this.zoom)
-      if (this.current === 'ship') this.target.set(3, 5.5, 15)
+      const el = Math.min(1.4, Math.max(0.08, Math.atan2(this.home.y, this.home.z) + this.pitch))
+      const R = this.home.length() * this.fit * this.zoom
+      this.target.set(Math.sin(this.yaw) * Math.cos(el) * R, Math.sin(el) * R, Math.cos(this.yaw) * Math.cos(el) * R)
+      if (this.current === 'ship') this.target.set(3, 5.5, 15).applyAxisAngle(this.one.set(0, 1, 0), this.yaw)
       this.target.x += this.mouse.x * 6
       this.target.y -= this.mouse.y * 4
       this.lookTarget.set(0, 0, 0)
