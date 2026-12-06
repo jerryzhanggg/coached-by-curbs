@@ -180,8 +180,8 @@ export class SpaceScene {
   private shipHits: THREE.Object3D[] = []
   private shipLabel!: HTMLDivElement
   private engineGlows: THREE.Sprite[] = []
-  private hullLights: { m: THREE.MeshBasicMaterial; phase: number }[] = []
-  private drones: { obj: THREE.Group; target: number; t: number; speed: number }[] = []
+  private bhDisks: THREE.ShaderMaterial[] = []
+  private infall!: { pts: THREE.Points; r: Float32Array; a: Float32Array; y: Float32Array }
   private waves: { w: THREE.Mesh; t: number; r: number }[] = []
 
   private figure = new THREE.Group()
@@ -198,6 +198,7 @@ export class SpaceScene {
   private current: BodyKey | null = null
   private hover: BodyKey | 'figure' | null = null
   private home = new THREE.Vector3(0, 13, 36)
+  private fit = 1
   private target = new THREE.Vector3()
   private look = new THREE.Vector3()
   private lookTarget = new THREE.Vector3()
@@ -231,9 +232,8 @@ export class SpaceScene {
     this.buildStars()
     this.buildShip()
     this.buildPlanets()
-    this.buildDrones()
     ;[this.figStars, this.figLines, this.figHit] = this.buildFigure()
-    this.shipLabel = this.makeLabel('THE SHIP · TODAY')
+    this.shipLabel = this.makeLabel('BLACK HOLE · TODAY')
 
     this.composer = new EffectComposer(this.renderer)
     this.composer.addPass(new RenderPass(this.scene, this.camera))
@@ -286,102 +286,76 @@ export class SpaceScene {
     return new THREE.MeshStandardMaterial({ color, metalness: 1, roughness: rough, envMapIntensity: 1.3 })
   }
 
+  /** The center: a black hole with a swirling accretion disk, a lensed halo and matter spiraling in. */
   private buildShip() {
-    const ship = this.ship
-    // Hull: a long flattened capsule pointing along +x
-    const hull = new THREE.Mesh(new THREE.CapsuleGeometry(1.05, 4.6, 12, 32), this.chrome())
-    hull.rotation.z = Math.PI / 2
-    hull.scale.set(0.62, 1, 1)
-    ship.add(hull)
-    // Nose cone
-    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.66, 2.2, 32), this.chrome(0xf4f6f8, 0.12))
-    nose.rotation.z = -Math.PI / 2
-    nose.scale.set(1, 1, 1.55)
-    nose.position.x = 3.75
-    ship.add(nose)
-    // Cockpit canopy
-    const canopy = new THREE.Mesh(
-      new THREE.SphereGeometry(0.62, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2),
-      new THREE.MeshStandardMaterial({ color: 0x0b0f0d, metalness: 0.9, roughness: 0.05, emissive: 0x0e3b2a, emissiveIntensity: 0.6 }),
-    )
-    canopy.scale.set(1.9, 0.75, 0.9)
-    canopy.position.set(2.1, 0.5, 0)
-    ship.add(canopy)
-    // Swept wings
-    const wing = new THREE.Shape()
-    wing.moveTo(0, 0)
-    wing.lineTo(-3.4, 0)
-    wing.lineTo(-4.6, 3.6)
-    wing.lineTo(-3.7, 3.75)
-    wing.lineTo(0.9, 0.2)
-    const wingGeo = new THREE.ExtrudeGeometry(wing, { depth: 0.14, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 2 })
-    for (const side of [1, -1]) {
-      const w = new THREE.Mesh(wingGeo, this.chrome(0xd6dbe1, 0.22))
-      w.rotation.x = side === 1 ? -Math.PI / 2 : Math.PI / 2
-      w.position.set(0.8, -0.15, side * 0.45)
-      ship.add(w)
-      // Wingtip light
-      const tip = new THREE.MeshBasicMaterial({ color: side === 1 ? 0x3ddc97 : 0xff4d5e, transparent: true })
-      const tipM = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 12), tip)
-      tipM.position.set(-3.9, -0.1, side * 4.1)
-      ship.add(tipM)
-      this.hullLights.push({ m: tip, phase: side === 1 ? 0 : Math.PI })
+    const bh = this.ship
+    const diskShader = (lensed: boolean) =>
+      new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        uniforms: { t: { value: 0 }, lensed: { value: lensed ? 1 : 0 } },
+        vertexShader: 'varying vec2 vUv;varying vec3 vPos;void main(){vUv=uv;vPos=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+        fragmentShader: `
+          uniform float t; uniform float lensed; varying vec3 vPos;
+          float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+          float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+            return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+          void main(){
+            float r=length(vPos.xy); float a=atan(vPos.y,vPos.x);
+            float inner=2.35, outer=6.2;
+            float x=(r-inner)/(outer-inner);
+            if(x<0.||x>1.) discard;
+            float swirl=a*3.+t*(1.8/(0.25+x))+r*1.6;
+            float n=noise(vec2(swirl,r*3.))*.6+noise(vec2(swirl*2.1,r*7.))*.4;
+            float bands=.55+.45*sin(r*9.-t*2.+n*4.);
+            vec3 hot=vec3(1.,.98,.92), mint=vec3(.24,.86,.6), deep=vec3(.05,.25,.2);
+            vec3 col=mix(hot,mint,smoothstep(0.,.45,x)); col=mix(col,deep,smoothstep(.45,1.,x));
+            float fade=pow(1.-x,1.15)*smoothstep(0.,.04,x);
+            float alpha=clamp(fade*(.4+.7*n)*bands*(lensed>.5?.7:1.)*1.15,0.,1.);
+            gl_FragColor=vec4(col*alpha*1.05,alpha);
+          }`,
+      })
+    // Accretion disk in the orbital plane
+    const diskGeo = new THREE.RingGeometry(2.35, 6.2, 192, 8)
+    const disk = new THREE.Mesh(diskGeo, diskShader(false))
+    disk.rotation.x = -Math.PI / 2 + 0.3
+    bh.add(disk)
+    // The same disk seen bent over the top and under the bottom (gravitational lensing look)
+    const halo = new THREE.Mesh(new THREE.RingGeometry(2.35, 5, 192, 6), diskShader(true))
+    halo.name = 'lensed'
+    bh.add(halo)
+    this.bhDisks = [disk.material as THREE.ShaderMaterial, halo.material as THREE.ShaderMaterial]
+    // Event horizon
+    const core = new THREE.Mesh(new THREE.SphereGeometry(2.05, 64, 64), new THREE.MeshBasicMaterial({ color: 0x000000 }))
+    bh.add(core)
+    // Photon ring
+    const ring = new THREE.Mesh(new THREE.RingGeometry(2.08, 2.2, 128), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }))
+    ring.name = 'photon'
+    bh.add(ring)
+    const glow = glowSprite('#9ff0cf', 16, 0.18)
+    bh.add(glow)
+    this.engineGlows.push(glow)
+    // Matter spiraling in
+    const n = this.phone ? 1400 : 3000
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3))
+    g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3), 3))
+    this.infall = { pts: new THREE.Points(g, new THREE.PointsMaterial({ map: glowTexture('#ffffff'), size: 0.16, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })), r: new Float32Array(n), a: new Float32Array(n), y: new Float32Array(n) }
+    for (let i = 0; i < n; i++) {
+      this.infall.r[i] = 2.3 + Math.random() * 6.5
+      this.infall.a[i] = Math.random() * Math.PI * 2
+      this.infall.y[i] = (Math.random() - 0.5) * 0.25
     }
-    // Tail fin
-    const fin = new THREE.Shape()
-    fin.moveTo(0, 0)
-    fin.lineTo(-1.9, 0)
-    fin.lineTo(-2.5, 1.7)
-    fin.lineTo(-1.9, 1.75)
-    fin.lineTo(0.4, 0.15)
-    const finM = new THREE.Mesh(new THREE.ExtrudeGeometry(fin, { depth: 0.1, bevelEnabled: true, bevelSize: 0.04, bevelThickness: 0.04, bevelSegments: 2 }), this.chrome(0xd6dbe1, 0.22))
-    finM.position.set(-1.2, 0.45, -0.05)
-    ship.add(finM)
-    // Engines with glow
-    for (const z of [-0.42, 0.42]) {
-      const eng = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.42, 1.1, 24, 1, true), this.chrome(0xaab2bb, 0.3))
-      eng.rotation.z = Math.PI / 2
-      eng.position.set(-3.3, -0.05, z)
-      ship.add(eng)
-      const core = new THREE.Mesh(new THREE.CircleGeometry(0.33, 24), new THREE.MeshBasicMaterial({ color: 0xdffcff }))
-      core.rotation.y = -Math.PI / 2
-      core.position.set(-3.86, -0.05, z)
-      ship.add(core)
-      const g1 = glowSprite('#bff7ff', 2.6, 0.95)
-      g1.position.set(-4.2, -0.05, z)
-      const g2 = glowSprite('#3ddc97', 4.5, 0.4)
-      g2.position.set(-4.9, -0.05, z)
-      ship.add(g1, g2)
-      this.engineGlows.push(g1, g2)
-    }
-    // Running lights along the hull
-    for (let i = 0; i < 7; i++) {
-      for (const z of [-0.66, 0.66]) {
-        const m = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true })
-        const l = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), m)
-        l.position.set(-2.4 + i * 0.75, -0.28, z)
-        ship.add(l)
-        this.hullLights.push({ m, phase: i * 0.6 })
-      }
-    }
-    // CURBS logo on both sides of the hull
-    new THREE.TextureLoader().load(this.opts.logoUrl, (tex) => {
-      tex.colorSpace = THREE.SRGBColorSpace
-      tex.anisotropy = 8
-      const aspect = tex.image.width / tex.image.height
-      const h = 0.52
-      const geo = new THREE.PlaneGeometry(h * aspect, h)
-      for (const side of [1, -1]) {
-        const decal = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false }))
-        decal.position.set(0.1, 0.08, side * 0.67)
-        if (side === -1) decal.rotation.y = Math.PI
-        ship.add(decal)
-      }
-    })
-    ship.scale.setScalar(1.35)
-    ship.rotation.y = -0.5
-    this.shipHits = [hull, nose, canopy]
-    this.scene.add(ship)
+    this.infall.pts.rotation.x = 0.3
+    bh.add(this.infall.pts)
+    // Invisible target so the whole thing is easy to tap
+    const hit = new THREE.Mesh(new THREE.SphereGeometry(4.2, 16, 16), new THREE.MeshBasicMaterial({ visible: false }))
+    bh.add(hit)
+    this.shipHits = [hit]
+    bh.scale.setScalar(1.15)
+    this.scene.add(bh)
   }
 
   private buildPlanets() {
@@ -439,21 +413,6 @@ export class SpaceScene {
     })
   }
 
-  private buildDrones() {
-    const body = new THREE.ConeGeometry(0.12, 0.42, 10)
-    for (let i = 0; i < 6; i++) {
-      const g = new THREE.Group()
-      const d = new THREE.Mesh(body, this.chrome(0xf0f2f4, 0.15))
-      d.rotation.z = -Math.PI / 2
-      g.add(d)
-      const trail = glowSprite('#bff7ff', 0.8, 0.9)
-      trail.position.x = -0.3
-      g.add(trail)
-      this.scene.add(g)
-      this.drones.push({ obj: g, target: i, t: Math.random(), speed: 0.08 + Math.random() * 0.05 })
-    }
-  }
-
   private buildFigure(): [THREE.Points, THREE.LineSegments, THREE.Mesh] {
     const fig = this.figure
     fig.position.set(this.phone ? 0 : 34, this.phone ? 10 : -8, this.phone ? -75 : -70)
@@ -492,7 +451,7 @@ export class SpaceScene {
       const p = this.planets.find((x) => x.def.key === key)
       if (p) this.shock(p.mesh, p.def.tint, p.def.r)
     }
-    if (key === 'ship') this.shock(this.shipHits[0], '#bff7ff', 2.4)
+    if (key === 'ship') this.shock(this.shipHits[0], '#9ff0cf', 3.2)
   }
 
   nextPose() {
@@ -560,6 +519,11 @@ export class SpaceScene {
     this.camera.aspect = w / h
     this.camera.fov = this.phone ? 64 : 50
     this.camera.updateProjectionMatrix()
+    // Pull the camera back until the outermost orbit (plus a margin) fits across the usable width
+    const usable = (w - (window.innerWidth >= 1024 ? 256 : 0)) / w
+    const tanH = Math.tan((this.camera.fov * Math.PI) / 360) * this.camera.aspect * usable
+    const need = 24 / Math.max(tanH, 0.1)
+    this.fit = Math.max(1, need / 38.3)
   }
 
   // ----- loop -----
@@ -584,35 +548,34 @@ export class SpaceScene {
         p.moons.forEach((m) => (m.g.rotation.y += m.s * dt))
       }
     }
-    // ship: hover, slow turn, engines, lights
-    this.ship.position.y = Math.sin(t * 0.9) * 0.35
-    this.ship.rotation.y = -0.5 + Math.sin(t * 0.15) * 0.5
-    this.ship.rotation.x = Math.sin(t * 0.7) * 0.05
-    this.engineGlows.forEach((g, i) => {
-      const base = i % 2 === 0 ? 2.6 : 4.5
-      const s = base * (1 + Math.sin(t * 14 + i) * 0.08 + Math.sin(t * 3.1) * 0.06)
+    // black hole: disk swirl, lensed halo faces the camera, matter spirals in
+    this.bhDisks.forEach((m) => (m.uniforms.t.value = t))
+    const lensed = this.ship.getObjectByName('lensed')
+    const photon = this.ship.getObjectByName('photon')
+    lensed?.lookAt(this.camera.position)
+    photon?.lookAt(this.camera.position)
+    this.engineGlows.forEach((g) => {
+      const s = 16 * (1 + Math.sin(t * 1.3) * 0.06)
       g.scale.set(s, s, 1)
     })
-    this.hullLights.forEach((l) => (l.m.opacity = 0.25 + 0.75 * Math.max(0, Math.sin(t * 3 + l.phase))))
-
-    // drones fly ship -> planet -> ship
-    const shipPos = this.ship.getWorldPosition(this.tmp2).clone()
-    for (const d of this.drones) {
-      d.t += dt * d.speed
-      if (d.t >= 1) {
-        d.t = 0
-        d.target = Math.floor(Math.random() * this.planets.length)
+    {
+      const pos = this.infall.pts.geometry.attributes.position as THREE.BufferAttribute
+      const col = this.infall.pts.geometry.attributes.color as THREE.BufferAttribute
+      for (let i = 0; i < this.infall.r.length; i++) {
+        let r = this.infall.r[i]
+        r -= dt * (0.35 + 1.6 / (r * r)) * (this.reduce ? 0 : 1)
+        if (r < 2.15) r = 8.5 + Math.random() * 0.6
+        this.infall.r[i] = r
+        this.infall.a[i] += dt * (2.6 / Math.pow(r, 1.5)) * (this.reduce ? 0 : 1)
+        const a = this.infall.a[i]
+        pos.setXYZ(i, Math.cos(a) * r, this.infall.y[i] * (r / 4), Math.sin(a) * r)
+        const heat = Math.max(0, Math.min(1, (6 - r) / 4))
+        col.setXYZ(i, 0.3 + heat * 0.7, 0.75 + heat * 0.25, 0.6 + heat * 0.35)
       }
-      this.planets[d.target].mesh.getWorldPosition(this.wp)
-      const out = d.t < 0.5
-      const k = out ? d.t * 2 : (1 - d.t) * 2
-      const s = k * k * (3 - 2 * k)
-      const prev = d.obj.position.clone()
-      d.obj.position.lerpVectors(shipPos, this.wp, s)
-      d.obj.position.y += Math.sin(s * Math.PI) * 2.2
-      if (prev.distanceToSquared(d.obj.position) > 1e-6) d.obj.lookAt(this.tmp.copy(d.obj.position).add(d.obj.position.clone().sub(prev)))
-      d.obj.rotateY(-Math.PI / 2)
+      pos.needsUpdate = true
+      col.needsUpdate = true
     }
+    const shipPos = this.ship.getWorldPosition(this.tmp2).clone()
 
     // shockwaves
     for (let i = this.waves.length - 1; i >= 0; i--) {
@@ -666,9 +629,9 @@ export class SpaceScene {
     // camera
     const panelOpen = this.current !== null
     if (!this.current || this.current === 'ship') {
-      this.target.copy(this.home)
+      this.target.copy(this.home).multiplyScalar(this.fit)
       if (this.phone) this.target.set(0, 44, 78)
-      if (this.current === 'ship') this.target.set(4, 4.5, 11)
+      if (this.current === 'ship') this.target.set(3, 5.5, 15)
       this.target.x += this.mouse.x * 6
       this.target.y -= this.mouse.y * 4
       this.lookTarget.set(0, 0, 0)
@@ -709,7 +672,7 @@ export class SpaceScene {
     const sl = project(shipPos)
     this.shipLabel.style.opacity = !panelOpen && sl.vis ? '1' : '0'
     this.shipLabel.classList.toggle('hot', this.hover === 'ship')
-    this.shipLabel.style.transform = `translate(${sl.x}px, ${sl.y + 52}px) translateX(-50%)`
+    this.shipLabel.style.transform = `translate(${sl.x}px, ${sl.y + 70}px) translateX(-50%)`
 
     const stars = this.scene.getObjectByName('stars')
     if (stars) stars.rotation.y += 0.003 * dt
