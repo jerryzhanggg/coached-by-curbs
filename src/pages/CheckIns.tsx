@@ -60,6 +60,17 @@ function thisThursday() {
   return d.toISOString().slice(0, 10)
 }
 
+/** This coming Thursday plus the 12 before it, newest first. */
+function thursdays() {
+  const out: string[] = []
+  const d = new Date(`${thisThursday()}T12:00:00Z`)
+  for (let i = 0; i < 13; i++) {
+    out.push(d.toISOString().slice(0, 10))
+    d.setUTCDate(d.getUTCDate() - 7)
+  }
+  return out
+}
+
 async function load() {
   const [checkins, logs] = await Promise.all([
     supabase.from('checkins').select('*').order('date', { ascending: false }),
@@ -91,7 +102,7 @@ function usePhotoUrls(checkins: CheckIn[] | undefined) {
 export default function CheckIns() {
   const { data, reload } = useData(load)
   const urls = usePhotoUrls(data?.checkins)
-  const [open, setOpen] = useState(false)
+  const [sheetDate, setSheetDate] = useState<string | null>(null)
   const [compareA, setCompareA] = useState<number | null>(null)
   const [compareB, setCompareB] = useState<number | null>(null)
 
@@ -117,10 +128,13 @@ export default function CheckIns() {
               <BfLine c={newest} />
             )}
           </div>
-          <GlowButton onClick={() => setOpen(true)}>
+          <GlowButton onClick={() => setSheetDate(thursday)}>
             <Camera size={16} /> {hasThisWeek ? 'Edit' : 'Log'}
           </GlowButton>
         </div>
+        <button type="button" onClick={() => setSheetDate(thursdays()[1])} className="mt-2 text-xs font-semibold text-dim underline-offset-4 hover:text-text hover:underline">
+          + Log a past week
+        </button>
       </div>
 
       {list.length >= 2 && a && b && (
@@ -135,16 +149,19 @@ export default function CheckIns() {
       {list.length === 1 && <p className="text-center text-xs text-dim">Next Thursday's check-in unlocks the side-by-side compare.</p>}
 
       <AnimatePresence>
-        {open && (
+        {sheetDate && (
           <CheckInSheet
-            existing={list.find((c) => c.date === thursday) ?? null}
-            date={thursday}
-            previous={list.find((c) => c.date !== thursday) ?? null}
+            key={sheetDate}
+            existing={list.find((c) => c.date === sheetDate) ?? null}
+            date={sheetDate}
+            onDate={setSheetDate}
+            done={list.map((c) => c.date)}
+            previous={list.find((c) => c.date < sheetDate) ?? list.find((c) => c.date !== sheetDate) ?? null}
             logs={data.logs}
             urls={urls}
-            onClose={() => setOpen(false)}
+            onClose={() => setSheetDate(null)}
             onSaved={() => {
-              setOpen(false)
+              setSheetDate(null)
               reload()
             }}
           />
@@ -238,6 +255,8 @@ function Missing({ label, right = false }: { label: string; right?: boolean }) {
 function CheckInSheet({
   existing,
   date,
+  onDate,
+  done,
   previous,
   logs,
   urls,
@@ -246,6 +265,8 @@ function CheckInSheet({
 }: {
   existing: CheckIn | null
   date: string
+  onDate: (d: string) => void
+  done: string[]
   previous: CheckIn | null
   logs: Pick<LogRow, 'date' | 'weight_lb' | 'waist_in'>[]
   urls: Record<string, string>
@@ -345,7 +366,23 @@ function CheckInSheet({
           exit={{ y: '100%', opacity: 0 }}
           transition={{ type: 'spring', damping: 30, stiffness: 320 }}
         >
-          <h2 className="font-display text-lg font-bold">Check-in · {niceDate(date, true)}</h2>
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="font-display text-lg font-bold">Check-in</h2>
+            <select
+              value={date}
+              onChange={(e) => onDate(e.target.value)}
+              className="rounded-full border border-line bg-ink px-3 py-1.5 text-sm font-semibold"
+              aria-label="Which Thursday"
+            >
+              {thursdays().map((d, i) => (
+                <option key={d} value={d}>
+                  {i === 0 ? 'This week · ' : ''}
+                  {niceDate(d)}
+                  {done.includes(d) ? ' ✓' : ''}
+                </option>
+              ))}
+            </select>
+          </div>
           <p className="mb-4 text-xs text-dim">Same spot, same lighting, same time of morning each week makes the compare honest.</p>
 
           <div className="mb-4 grid grid-cols-3 gap-2">
@@ -409,7 +446,7 @@ function CheckInSheet({
               {busy ? 'Saving…' : 'Save check-in'}
             </GlowButton>
           </div>
-          {existing && <div className="mt-3"><Pill tone="quiet">Editing this week's check-in</Pill></div>}
+          {existing && <div className="mt-3"><Pill tone="quiet">Editing the {niceDate(date)} check-in</Pill></div>}
         </motion.div>
       </div>
     </>
