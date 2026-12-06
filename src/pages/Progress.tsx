@@ -4,6 +4,7 @@ import { buildWeeks, toneOf } from '../lib/weeks'
 import { fmt, fmtInt, fmtSigned, niceDate } from '../lib/format'
 import { Loading, PageTitle, Pill, useData } from '../components/ui'
 import { TrendChart } from '../components/TrendChart'
+import CheckIns from './CheckIns'
 
 export default function Progress() {
   const { data, error } = useData(async () => must<LogRow[]>(await supabase.from('daily_log').select('*').order('date')))
@@ -15,6 +16,7 @@ export default function Progress() {
   return (
     <div className="space-y-4">
       <PageTitle>Progress</PageTitle>
+      <CheckIns />
       <section className="card card-hot p-4">
         <TrendChart daily={data.filter((r) => r.weight_lb !== null).map((r) => ({ x: r.date, y: Number(r.weight_lb) }))} weekly={complete.map((w) => ({ x: w.start, y: w.avg as number }))} height={200} />
         {first && last && first !== last && (
