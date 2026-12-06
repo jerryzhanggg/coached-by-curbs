@@ -93,6 +93,10 @@ function useEaten() {
   })
   useEffect(() => {
     try {
+      // Yesterday's check-offs are no longer needed
+      Object.keys(localStorage)
+        .filter((k) => k.startsWith('eaten-') && k !== key)
+        .forEach((k) => localStorage.removeItem(k))
       localStorage.setItem(key, JSON.stringify(eaten))
     } catch {
       /* private mode */
