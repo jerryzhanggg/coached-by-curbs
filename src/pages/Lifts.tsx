@@ -1,0 +1,150 @@
+import { useState } from 'react'
+import { motion } from 'framer-motion'
+import { Play, Plus, Star, TrendingUp } from 'lucide-react'
+import { must, supabase } from '../lib/supabase'
+import type { Lift, LiftSet } from '../lib/supabase'
+import { isOwnVideo, todayISO } from '../lib/format'
+import { EditSheet, GlowButton, Loading, PageTitle, numOrNull, str, textOrNull, useData } from '../components/ui'
+import type { Field } from '../components/ui'
+import { Sparkline } from '../components/TrendChart'
+
+const CHIPS = ['All', 'Push', 'Pull', 'SAL', 'Sat'] as const
+
+const LIFT_FIELDS: Field[] = [
+  { key: 'exercise', label: 'Exercise', type: 'text' },
+  { key: 'form_cue', label: 'Form cue', type: 'text' },
+  { key: 'days', label: 'Days', type: 'text', placeholder: 'Push, SAL' },
+  { key: 'weight_lb', label: 'Weight (lb) — blank for bodyweight', type: 'number', step: '0.5' },
+  { key: 'reps', label: 'Reps', type: 'number', step: '1' },
+  { key: 'video_url', label: 'Video link', type: 'url', placeholder: 'https://www.tiktok.com/…' },
+  { key: 'sort_order', label: 'Order', type: 'number', step: '1' },
+]
+
+const SET_FIELDS: Field[] = [
+  { key: 'date', label: 'Date', type: 'date' },
+  { key: 'weight_lb', label: 'Weight (lb)', type: 'number', step: '0.5' },
+  { key: 'reps', label: 'Reps', type: 'number', step: '1' },
+]
+
+async function load() {
+  const [lifts, sets] = await Promise.all([supabase.from('lifts').select('*').order('sort_order'), supabase.from('lift_sets').select('*').order('date')])
+  return { lifts: must<Lift[]>(lifts), sets: must<LiftSet[]>(sets) }
+}
+
+export default function Lifts() {
+  const { data, error, reload } = useData(load)
+  const [chip, setChip] = useState<(typeof CHIPS)[number]>('All')
+  const [editing, setEditing] = useState<Partial<Lift> | null>(null)
+  const [logging, setLogging] = useState<Lift | null>(null)
+  if (!data) return <Loading error={error} />
+
+  const shown = data.lifts.filter((l) => {
+    const d = (l.days ?? '').toLowerCase()
+    return chip === 'All' || d.includes(chip.toLowerCase()) || d.includes('every')
+  })
+
+  return (
+    <div>
+      <PageTitle right={<GlowButton onClick={() => setEditing({})}><Plus size={16} /> Lift</GlowButton>}>Lifts</PageTitle>
+      <div className="no-scrollbar mb-4 flex gap-2 overflow-x-auto">
+        {CHIPS.map((c) => (
+          <button key={c} type="button" onClick={() => setChip(c)} className={`rounded-full px-4 py-1.5 text-sm font-semibold ${c === chip ? 'glow-btn bg-mint text-mint-ink' : 'border border-line text-dim'}`}>
+            {c}
+          </button>
+        ))}
+      </div>
+      <ul className="space-y-3">
+        {shown.map((l, i) => {
+          const history = data.sets.filter((s) => s.lift_id === l.id && s.weight_lb !== null).map((s) => Number(s.weight_lb))
+          return (
+            <motion.li key={l.id} className="card p-4" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.03 }}>
+              <div className="flex items-start justify-between gap-3">
+                <button type="button" onClick={() => setEditing(l)} className="min-w-0 text-left">
+                  <p className="font-semibold">{l.exercise}</p>
+                  {l.form_cue && <p className="mt-0.5 text-sm text-dim">{l.form_cue}</p>}
+                </button>
+                <div className="shrink-0 text-right">
+                  <p className="font-display text-lg font-bold tabular-nums">{l.weight_lb === null ? 'BW' : `${Number(l.weight_lb)}`}<span className="text-xs text-dim">{l.weight_lb === null ? '' : ' lb'}</span></p>
+                  <p className="text-xs text-dim">{l.reps ?? '—'} reps</p>
+                </div>
+              </div>
+              <div className="mt-3 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-dim">{l.days}</span>
+                  <Sparkline values={history} />
+                </div>
+                <div className="flex items-center gap-2">
+                  {l.video_url && (
+                    <a href={l.video_url} target="_blank" rel="noopener noreferrer" className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold ${isOwnVideo(l.video_url) ? 'bg-mint/15 text-mint ring-1 ring-mint/40' : 'border border-line text-dim'}`}>
+                      {isOwnVideo(l.video_url) ? <Star size={13} /> : <Play size={13} />}
+                      {isOwnVideo(l.video_url) ? 'Your video' : 'Form'}
+                    </a>
+                  )}
+                  <button type="button" onClick={() => setLogging(l)} className="inline-flex items-center gap-1 rounded-full border border-mint/40 px-3 py-1 text-xs font-semibold text-mint">
+                    <TrendingUp size={13} /> Log set
+                  </button>
+                </div>
+              </div>
+            </motion.li>
+          )
+        })}
+      </ul>
+
+      <EditSheet
+        open={editing !== null}
+        title={editing?.id ? 'Edit lift' : 'New lift'}
+        fields={LIFT_FIELDS}
+        initial={{
+          exercise: str(editing?.exercise),
+          form_cue: str(editing?.form_cue),
+          days: str(editing?.days),
+          weight_lb: str(editing?.weight_lb),
+          reps: str(editing?.reps),
+          video_url: str(editing?.video_url),
+          sort_order: str(editing?.sort_order ?? data.lifts.length + 1),
+        }}
+        onClose={() => setEditing(null)}
+        onSave={async (v) => {
+          const exercise = textOrNull(v.exercise)
+          if (!exercise) throw new Error('Give the lift a name')
+          const row = {
+            exercise,
+            form_cue: textOrNull(v.form_cue),
+            days: textOrNull(v.days),
+            weight_lb: numOrNull(v.weight_lb),
+            reps: numOrNull(v.reps),
+            video_url: textOrNull(v.video_url),
+            sort_order: numOrNull(v.sort_order),
+          }
+          if (editing?.id) must(await supabase.from('lifts').update(row).eq('id', editing.id))
+          else must(await supabase.from('lifts').insert(row))
+          reload()
+        }}
+        onDelete={
+          editing?.id
+            ? async () => {
+                must(await supabase.from('lifts').delete().eq('id', editing.id as number))
+                reload()
+              }
+            : undefined
+        }
+      />
+
+      <EditSheet
+        open={logging !== null}
+        title={logging ? `Best set · ${logging.exercise}` : ''}
+        fields={SET_FIELDS}
+        initial={{ date: todayISO(), weight_lb: str(logging?.weight_lb), reps: str(logging?.reps) }}
+        saveLabel="Log it"
+        onClose={() => setLogging(null)}
+        onSave={async (v) => {
+          if (!logging) return
+          const set = { lift_id: logging.id, date: String(v.date), weight_lb: numOrNull(v.weight_lb), reps: numOrNull(v.reps) }
+          must(await supabase.from('lift_sets').insert(set))
+          must(await supabase.from('lifts').update({ weight_lb: set.weight_lb, reps: set.reps }).eq('id', logging.id))
+          reload()
+        }}
+      />
+    </div>
+  )
+}

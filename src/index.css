@@ -1,0 +1,117 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/inter';
+@import '@fontsource/cinzel/600.css';
+@import '@fontsource/cinzel/700.css';
+
+@theme {
+  --font-sans: 'Inter Variable', system-ui, sans-serif;
+  --font-display: 'Cinzel', Georgia, serif;
+  --color-ink: #0b0f0d;
+  --color-panel: #121815;
+  --color-panel-2: #18201c;
+  --color-line: rgb(255 255 255 / 0.08);
+  --color-text: #e8eeea;
+  --color-dim: #93a39b;
+  --color-mint: #3ddc97;
+  --color-mint-deep: #18664e;
+  --color-mint-ink: #0d2b20;
+  --color-warn: #f5c542;
+  --color-bad: #ff8a8a;
+}
+
+html,
+body {
+  background: var(--color-ink);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+
+input,
+select,
+textarea {
+  font-size: 16px; /* stops iPhone zooming into fields */
+}
+
+/* Slow drifting green glow behind everything */
+.aurora {
+  position: fixed;
+  inset: -20% -30% auto -30%;
+  height: 80vh;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(closest-side at 30% 40%, rgb(24 102 78 / 0.55), transparent),
+    radial-gradient(closest-side at 72% 28%, rgb(61 220 151 / 0.16), transparent);
+  filter: blur(10px);
+  animation: aurora 22s ease-in-out infinite;
+}
+
+@keyframes aurora {
+  0%,
+  100% {
+    transform: translate(-6%, -3%) scale(1);
+  }
+  50% {
+    transform: translate(6%, 4%) scale(1.15);
+  }
+}
+
+/* Glows */
+.glow-text {
+  text-shadow:
+    0 0 18px rgb(61 220 151 / 0.55),
+    0 0 2px rgb(61 220 151 / 0.6);
+}
+.glow-btn {
+  box-shadow:
+    0 0 0 1px rgb(61 220 151 / 0.5),
+    0 0 24px -4px rgb(61 220 151 / 0.65);
+}
+.breathe {
+  animation: breathe 4s ease-in-out infinite;
+}
+@keyframes breathe {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 4px rgb(61 220 151 / 0.35));
+  }
+  50% {
+    filter: drop-shadow(0 0 14px rgb(61 220 151 / 0.8));
+  }
+}
+.card {
+  background: linear-gradient(180deg, rgb(24 32 28 / 0.88), rgb(18 24 21 / 0.88));
+  border: 1px solid var(--color-line);
+  border-radius: 20px;
+  backdrop-filter: blur(12px);
+  transition:
+    border-color 0.3s ease,
+    box-shadow 0.3s ease;
+}
+.card-hot {
+  border-color: rgb(61 220 151 / 0.35);
+  box-shadow: 0 0 32px -12px rgb(61 220 151 / 0.6);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aurora,
+  .breathe {
+    animation: none;
+  }
+}

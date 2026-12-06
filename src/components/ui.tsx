@@ -1,0 +1,250 @@
+import { useCallback, useEffect, useState } from 'react'
+import type { ReactNode } from 'react'
+import { AnimatePresence, motion } from 'framer-motion'
+import { X } from 'lucide-react'
+import type { Tone } from '../lib/weeks'
+import mark from '../assets/mark.svg'
+
+export function Logo({ className = 'h-9' }: { className?: string }) {
+  return <img src={mark} alt="Coached by Curbs" className={`breathe w-auto ${className}`} />
+}
+
+export function PageTitle({ children, right }: { children: ReactNode; right?: ReactNode }) {
+  return (
+    <div className="mb-4 flex items-end justify-between gap-3">
+      <h1 className="font-display text-2xl font-bold tracking-wide">{children}</h1>
+      {right}
+    </div>
+  )
+}
+
+const TONES: Record<Tone, string> = {
+  good: 'bg-mint/15 text-mint ring-1 ring-mint/40 shadow-[0_0_18px_-4px_rgb(61_220_151_/_0.7)]',
+  warn: 'bg-warn/15 text-warn ring-1 ring-warn/40',
+  bad: 'bg-bad/15 text-bad ring-1 ring-bad/40',
+  quiet: 'bg-white/5 text-dim ring-1 ring-white/10',
+}
+
+export function Pill({ tone, children }: { tone: Tone; children: ReactNode }) {
+  return <span className={`inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${TONES[tone]}`}>{children}</span>
+}
+
+export function GlowButton({ children, onClick, type = 'button', disabled }: { children: ReactNode; onClick?: () => void; type?: 'button' | 'submit'; disabled?: boolean }) {
+  return (
+    <motion.button
+      whileTap={{ scale: 0.96 }}
+      type={type}
+      onClick={onClick}
+      disabled={disabled}
+      className="glow-btn inline-flex items-center justify-center gap-2 rounded-full bg-mint px-4 py-2.5 text-sm font-bold text-mint-ink disabled:opacity-50"
+    >
+      {children}
+    </motion.button>
+  )
+}
+
+export function Segmented<T extends string>({ value, options, onChange }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
+  return (
+    <div className="card flex gap-1 p-1">
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          onClick={() => onChange(o.value)}
+          className={`relative flex-1 rounded-2xl py-2 text-sm font-semibold transition-colors ${o.value === value ? 'text-mint-ink' : 'text-dim'}`}
+        >
+          {o.value === value && <motion.span layoutId={`seg-${options.map((x) => x.value).join()}`} className="glow-btn absolute inset-0 rounded-2xl bg-mint" />}
+          <span className="relative">{o.label}</span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** Loads with `fn` and reloads on demand. */
+export function useData<T>(fn: () => Promise<T>, deps: unknown[] = []) {
+  const [data, setData] = useState<T | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const load = useCallback(() => {
+    fn()
+      .then((d) => {
+        setData(d)
+        setError(null)
+      })
+      .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps)
+  useEffect(() => {
+    load()
+  }, [load])
+  return { data, error, reload: load }
+}
+
+export function Loading({ error }: { error?: string | null }) {
+  if (error) return <p className="card p-5 text-sm text-bad">Couldn’t load: {error}</p>
+  return (
+    <div className="space-y-3">
+      {[0, 1, 2].map((i) => (
+        <div key={i} className="card h-24 animate-pulse" />
+      ))}
+    </div>
+  )
+}
+
+export type Field = {
+  key: string
+  label: string
+  type: 'text' | 'number' | 'date' | 'url' | 'textarea' | 'checkbox' | 'select'
+  options?: string[]
+  step?: string
+  placeholder?: string
+}
+
+export type Values = Record<string, string | boolean>
+
+/** A bottom sheet with a form: the one way every record is added or edited. */
+export function EditSheet({
+  open,
+  title,
+  fields,
+  initial,
+  onClose,
+  onSave,
+  onDelete,
+  saveLabel = 'Save',
+}: {
+  open: boolean
+  title: string
+  fields: Field[]
+  initial: Values
+  onClose: () => void
+  onSave: (v: Values) => Promise<void>
+  onDelete?: () => Promise<void>
+  saveLabel?: string
+}) {
+  const [values, setValues] = useState<Values>(initial)
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+  const [confirming, setConfirming] = useState(false)
+  useEffect(() => {
+    if (open) {
+      setValues(initial)
+      setErr(null)
+      setConfirming(false)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open])
+
+  async function run(action: () => Promise<void>) {
+    setBusy(true)
+    setErr(null)
+    try {
+      await action()
+      onClose()
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <AnimatePresence>
+      {open && (
+        <>
+          <motion.div className="fixed inset-0 z-40 bg-black/60" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
+          <motion.div
+            className="pb-safe fixed inset-x-0 bottom-0 z-50 mx-auto max-h-[88vh] max-w-lg overflow-y-auto rounded-t-3xl border-t border-mint/30 bg-panel shadow-[0_-10px_40px_-10px_rgb(61_220_151_/_0.35)]"
+            initial={{ y: '100%' }}
+            animate={{ y: 0 }}
+            exit={{ y: '100%' }}
+            transition={{ type: 'spring', damping: 30, stiffness: 320 }}
+          >
+            <form
+              className="space-y-4 p-5"
+              onSubmit={(e) => {
+                e.preventDefault()
+                void run(() => onSave(values))
+              }}
+            >
+              <div className="flex items-center justify-between">
+                <h2 className="font-display text-lg font-bold">{title}</h2>
+                <button type="button" onClick={onClose} aria-label="Close" className="rounded-full p-1.5 text-dim hover:bg-white/5">
+                  <X size={20} />
+                </button>
+              </div>
+              {fields.map((f) => (
+                <FieldInput key={f.key} field={f} value={values[f.key]} onChange={(v) => setValues((p) => ({ ...p, [f.key]: v }))} />
+              ))}
+              {err && <p className="text-sm text-bad">{err}</p>}
+              <div className="flex items-center justify-between gap-3 pt-2">
+                {onDelete ? (
+                  confirming ? (
+                    <button type="button" disabled={busy} onClick={() => void run(onDelete)} className="rounded-full bg-bad/20 px-4 py-2.5 text-sm font-bold text-bad">
+                      Tap again to delete
+                    </button>
+                  ) : (
+                    <button type="button" onClick={() => setConfirming(true)} className="px-1 text-sm font-semibold text-bad">
+                      Delete
+                    </button>
+                  )
+                ) : (
+                  <span />
+                )}
+                <GlowButton type="submit" disabled={busy}>
+                  {busy ? 'Saving…' : saveLabel}
+                </GlowButton>
+              </div>
+            </form>
+          </motion.div>
+        </>
+      )}
+    </AnimatePresence>
+  )
+}
+
+function FieldInput({ field, value, onChange }: { field: Field; value: string | boolean | undefined; onChange: (v: string | boolean) => void }) {
+  const base = 'w-full rounded-xl border border-line bg-ink/70 px-3 py-2.5 outline-none focus:border-mint/60 focus:shadow-[0_0_0_3px_rgb(61_220_151_/_0.15)]'
+  if (field.type === 'checkbox')
+    return (
+      <label className="flex items-center justify-between rounded-xl border border-line bg-ink/70 px-3 py-3">
+        <span className="text-sm">{field.label}</span>
+        <input type="checkbox" checked={value === true} onChange={(e) => onChange(e.target.checked)} className="h-5 w-5 accent-[#3ddc97]" />
+      </label>
+    )
+  return (
+    <label className="block space-y-1.5">
+      <span className="text-xs font-semibold uppercase tracking-wider text-dim">{field.label}</span>
+      {field.type === 'textarea' ? (
+        <textarea rows={3} className={base} value={String(value ?? '')} placeholder={field.placeholder} onChange={(e) => onChange(e.target.value)} />
+      ) : field.type === 'select' ? (
+        <select className={base} value={String(value ?? '')} onChange={(e) => onChange(e.target.value)}>
+          {(field.options ?? []).map((o) => (
+            <option key={o} value={o}>
+              {o}
+            </option>
+          ))}
+        </select>
+      ) : (
+        <input
+          className={base}
+          type={field.type}
+          inputMode={field.type === 'number' ? 'decimal' : undefined}
+          step={field.step ?? (field.type === 'number' ? 'any' : undefined)}
+          value={String(value ?? '')}
+          placeholder={field.placeholder}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      )}
+    </label>
+  )
+}
+
+/** Form text to a number column value: empty means null. */
+export const numOrNull = (v: string | boolean | undefined) => {
+  if (typeof v !== 'string' || v.trim() === '') return null
+  const n = Number(v)
+  return Number.isFinite(n) ? n : null
+}
+export const textOrNull = (v: string | boolean | undefined) => (typeof v === 'string' && v.trim() !== '' ? v.trim() : null)
+export const str = (v: unknown) => (v === null || v === undefined ? '' : String(v))

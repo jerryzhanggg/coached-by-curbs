@@ -1,0 +1,55 @@
+import { createClient } from '@supabase/supabase-js'
+
+// Both values are safe to ship in the browser: every table is locked by row-level security
+// to the owner's email, so the key alone reads nothing.
+const SUPABASE_URL = 'https://jurmoxfesvbkdqqxjkne.supabase.co'
+const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_tWCrhkh9-3fCstbbJc2mmw_tGjf1bJJ'
+
+export const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+  auth: { persistSession: true, autoRefreshToken: true },
+})
+
+export type DayType = 'High' | 'Medium' | 'Rest'
+
+export type LogRow = {
+  id: number
+  date: string
+  weight_lb: number | null
+  steps: number | null
+  sleep_h: number | null
+  waist_in: number | null
+  photos_taken: boolean
+  note: string | null
+}
+
+export type Lift = {
+  id: number
+  exercise: string
+  form_cue: string | null
+  days: string | null
+  weight_lb: number | null
+  reps: number | null
+  video_url: string | null
+  sort_order: number | null
+}
+
+export type LiftSet = { id: number; lift_id: number; date: string; weight_lb: number | null; reps: number | null }
+
+export type SplitDay = { id: number; day: string; workout: string | null; carb_day: DayType | null; sort_order: number | null }
+
+export type MealItem = {
+  id: number
+  day_type: DayType
+  meal: string | null
+  food: string
+  amount: number | null
+  sort_order: number | null
+}
+
+export type Target = { day_type: DayType; kcal: number | null; protein_g: number | null; carbs_g: number | null; fat_g: number | null }
+
+/** Throws the Supabase error so callers can show it, otherwise returns the rows. */
+export function must<T>(res: { data: T | null; error: { message: string } | null }): T {
+  if (res.error) throw new Error(res.error.message)
+  return res.data as T
+}
