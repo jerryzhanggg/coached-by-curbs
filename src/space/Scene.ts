@@ -178,8 +178,8 @@ export class SpaceScene {
   private justDragged = 0
   private pulse = 0
   private onBeat = (e: Event) => {
-    const d = (e as CustomEvent<{ delay: number }>).detail.delay
-    setTimeout(() => (this.pulse = 1), d * 1000)
+    const { delay, soft } = (e as CustomEvent<{ delay: number; soft?: boolean }>).detail
+    setTimeout(() => (this.pulse = Math.max(this.pulse, soft ? 0.45 : 1)), delay * 1000)
   }
   private pinch: Map<number, { x: number; y: number }> = new Map()
   private pinchD = 0
@@ -609,7 +609,7 @@ export class SpaceScene {
     const photon = this.ship.getObjectByName('photon')
     lensed?.lookAt(this.camera.position)
     photon?.lookAt(this.camera.position)
-    this.pulse *= Math.exp(-dt * 7)
+    this.pulse *= Math.exp(-dt * 2.5)
     this.ship.scale.setScalar(1.15 * (1 + this.pulse * 0.045))
     this.engineGlows.forEach((g) => {
       const s = 16 * (1 + Math.sin(t * 1.3) * 0.06 + this.pulse * 0.22)
