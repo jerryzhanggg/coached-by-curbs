@@ -5,7 +5,10 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { Camera, ImagePlus, Trash2 } from 'lucide-react'
 import { must, supabase } from '../lib/supabase'
 import type { LogRow } from '../lib/supabase'
-import { MARGIN, masses, navyBodyFat } from '../lib/bodyfat'
+import { masses, navyBodyFat } from '../lib/bodyfat'
+
+/** Photo estimates are rougher than a tape method, so the range shown is wider. */
+const MARGIN = 3
 import { fmt, fmtSigned, niceDate, todayISO, todayName } from '../lib/format'
 import { GlowButton, Pill, Segmented, useData } from '../components/ui'
 
@@ -28,10 +31,10 @@ export type CheckIn = {
 
 const num = (v: number | string | null | undefined) => (v === null || v === undefined || v === '' ? null : Number(v))
 
-/** The body-fat number to show: the Navy estimate, or your own reading if there's no tape data. */
+/** The body-fat number to show: Claude's photo estimate, or (older check-ins) the Navy tape estimate. */
 function bodyFat(c: CheckIn) {
-  const navy = navyBodyFat(num(c.waist_in), num(c.neck_in), num(c.height_in))
-  return { value: navy ?? num(c.manual_bf), navy: navy !== null }
+  const photo = num(c.manual_bf)
+  return { value: photo ?? navyBodyFat(num(c.waist_in), num(c.neck_in), num(c.height_in)) }
 }
 
 /** Shrinks a photo to at most 1400px on its long side as a JPEG, so uploads are quick on cell data. */
@@ -176,15 +179,15 @@ export default function CheckIns() {
 }
 
 function BfLine({ c }: { c: CheckIn }) {
-  const { value, navy } = bodyFat(c)
+  const { value } = bodyFat(c)
   const m = masses(num(c.weight_lb), value)
-  if (value === null) return <p className="text-xs text-dim">Add your neck measurement for a body-fat estimate</p>
+  if (value === null) return <p className="text-xs text-dim">Send your photos to Claude for a body-fat estimate</p>
   return (
     <p className="text-sm text-dim">
       <span className="font-semibold text-mint">
         {fmt(Math.max(0, value - MARGIN), 0)}–{fmt(value + MARGIN, 0)}%
       </span>{' '}
-      BF{navy ? '' : ' (yours)'}
+      BF
       {m && <span className="hidden sm:inline">{` · ${fmt(m.lean)} lb lean · ${fmt(m.fat)} lb fat`}</span>}
     </p>
   )
@@ -238,9 +241,9 @@ function Compare({ list, a, b, urls, onPick }: { list: CheckIn[]; a: CheckIn; b:
       <div className="grid grid-cols-4 gap-2 text-center text-sm">
         {[
           ['Weight', diff(num(a.weight_lb), num(b.weight_lb), 1, ' lb')],
-          ['Waist', diff(num(a.waist_in), num(b.waist_in), 2, '"')],
           ['Body fat', diff(bfA, bfB, 1, '%')],
           ['Lean', diff(mA?.lean, mB?.lean, 1, ' lb')],
+          ['Fat', diff(mA?.fat, mB?.fat, 1, ' lb')],
         ].map(([l, v]) => (
           <div key={l} className="rounded-xl bg-white/5 py-2">
             <p className="text-[11px] uppercase tracking-wider text-dim">{l}</p>
@@ -283,7 +286,7 @@ function CheckInSheet({
     weight: String(existing?.weight_lb ?? logFor(date)?.weight_lb ?? logFor(todayISO())?.weight_lb ?? ''),
     waist: String(existing?.waist_in ?? logFor(date)?.waist_in ?? recentWaist ?? ''),
     neck: String(existing?.neck_in ?? previous?.neck_in ?? ''),
-    height: String(existing?.height_in ?? previous?.height_in ?? 68.1),
+    height: String(existing?.height_in ?? previous?.height_in ?? 67),
     manual: String(existing?.manual_bf ?? ''),
   })
   const [files, setFiles] = useState<Partial<Record<Angle, File>>>({})
@@ -292,7 +295,7 @@ function CheckInSheet({
   const [err, setErr] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
 
-  const bf = navyBodyFat(num(form.waist), num(form.neck), num(form.height)) ?? num(form.manual)
+  const bf = num(form.manual)
   const m = masses(num(form.weight), bf)
 
   function pick(angle: Angle, f: File | undefined) {
@@ -322,7 +325,7 @@ function CheckInSheet({
         weight_lb: num(form.weight),
         waist_in: num(form.waist),
         neck_in: num(form.neck),
-        height_in: num(form.height) ?? 68.1,
+        height_in: num(form.height) ?? 67,
         manual_bf: num(form.manual),
         ...paths,
       }
@@ -404,11 +407,8 @@ function CheckInSheet({
 
           <div className="grid grid-cols-2 gap-3">
             {field('weight', 'Weight (lb)', '0.1')}
-            {field('waist', 'Waist at navel (in)', '0.05')}
-            {field('neck', 'Neck (in)', '0.05', 'below the Adam’s apple')}
-            {field('height', 'Height (in)', '0.1')}
+            {field('manual', 'Body fat (%)', '0.5', 'from Claude’s photo estimate')}
           </div>
-          <div className="mt-3">{field('manual', 'Your own reading, optional (%)', '0.1', 'scale or other estimate')}</div>
 
           <div className="mt-4 rounded-2xl border border-line bg-white/5 p-3 text-sm">
             {bf !== null ? (
@@ -424,10 +424,10 @@ function CheckInSheet({
                     ≈ {fmt(m.lean)} lb lean · {fmt(m.fat)} lb fat
                   </p>
                 )}
-                <p className="mt-1 text-[11px] text-dim">US Navy tape method, ±{MARGIN}%. Best for week-to-week trends.</p>
+                <p className="mt-1 text-[11px] text-dim">Photo estimate, ±{MARGIN}%. Best for week-to-week trends.</p>
               </>
             ) : (
-              <p className="text-dim">Add waist, neck and height for the estimate.</p>
+              <p className="text-dim">Save your photos, then send them and your weight to Claude. The estimate gets filled in for you.</p>
             )}
           </div>
 
