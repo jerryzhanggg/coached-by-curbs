@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import orb from '../assets/orb.png'
+import { Orb3D } from './Orb3D'
 import { orbCatch } from '../lib/sound'
 
 const rand = (min: number, max: number) => min + Math.random() * (max - min)
@@ -41,6 +42,8 @@ export function FloatingOrb() {
   const ref = useRef<HTMLButtonElement>(null)
   const [bursts, setBursts] = useState<Burst[]>([])
   const caught = useRef(false)
+  const [flying, setFlying] = useState(false)
+  const [launched, setLaunched] = useState(false)
 
   useEffect(() => {
     let raf = 0
@@ -55,11 +58,14 @@ export function FloatingOrb() {
       flight = makeFlight()
       start = performance.now()
       caught.current = false
+      setFlying(true)
+      setLaunched(true)
       el.style.opacity = '1'
       el.style.pointerEvents = 'auto'
       raf = requestAnimationFrame(tick)
     }
     const land = () => {
+      setFlying(false)
       el.style.opacity = '0'
       el.style.pointerEvents = 'none'
       timer = window.setTimeout(launch, rand(12000, 28000))
@@ -113,7 +119,7 @@ export function FloatingOrb() {
         className="absolute left-0 top-0 cursor-pointer p-3 opacity-0 transition-opacity duration-300"
         style={{ willChange: 'transform' }}
       >
-        <img src={orb} alt="" draggable={false} className="h-12 w-auto select-none drop-shadow-[0_0_14px_rgb(255_255_255_/_0.35)]" />
+        {launched ? <Orb3D active={flying} /> : <img src={orb} alt="" draggable={false} className="h-12 w-auto select-none" />}
       </button>
       {bursts.map((b) => (
         <BurstFx key={b.id} burst={b} />
