@@ -1,7 +1,7 @@
 /**
- * "Chrome Phonk" — the Coached by Curbs theme. An original loop composed in code and
- * synthesized live: pitched 808 cowbell hook, distorted sliding 808 bass, kick, clap,
- * hats with rolls, and a dark pad on the second half. 140 BPM, E phrygian.
+ * "Chrome Phonk" (galactic mix): the Coached by Curbs theme, an original loop composed in code
+ * and synthesized live. Cowbell + FM-bell hook through a stereo echo and a long cosmic reverb,
+ * sliding 808, kick, clap, hats with rolls, a nebula pad, star sparkles and whoosh risers. 140 BPM.
  */
 import { audio } from './sound'
 
@@ -32,6 +32,8 @@ const CLAP = new Set([8])
 
 let bus: GainNode | null = null
 let shaper: WaveShaperNode | null = null
+let space: AudioNode | null = null // send into a long cosmic reverb
+let echo: AudioNode | null = null // send into a stereo echo that also feeds the reverb
 let timer: number | null = null
 let nextTime = 0
 let step = 0
@@ -55,11 +57,57 @@ function ensureBus() {
     bus.gain.value = 0
     bus.connect(a.master)
     shaper = a.c.createWaveShaper()
-    shaper.curve = curve(3.2)
+    shaper.curve = curve(2.4)
     shaper.oversample = '2x'
     const g = a.c.createGain()
-    g.gain.value = 0.55
+    g.gain.value = 0.5
     shaper.connect(g).connect(bus)
+
+    // cosmic reverb: 4.5 s of decaying stereo noise as the impulse
+    const len = Math.floor(a.c.sampleRate * 4.5)
+    const ir = a.c.createBuffer(2, len, a.c.sampleRate)
+    for (let ch = 0; ch < 2; ch++) {
+      const d = ir.getChannelData(ch)
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6)
+    }
+    const verb = a.c.createConvolver()
+    verb.buffer = ir
+    const verbIn = a.c.createGain()
+    verbIn.gain.value = 1
+    const verbOut = a.c.createGain()
+    verbOut.gain.value = 0.55
+    const verbHp = a.c.createBiquadFilter()
+    verbHp.type = 'highpass'
+    verbHp.frequency.value = 220
+    verbIn.connect(verbHp).connect(verb).connect(verbOut).connect(bus)
+    space = verbIn
+
+    // dotted-8th echo, bouncing left/right
+    const dl = a.c.createDelay(1)
+    const dr = a.c.createDelay(1)
+    dl.delayTime.value = STEP * 3
+    dr.delayTime.value = STEP * 3
+    const fb = a.c.createGain()
+    fb.gain.value = 0.42
+    const tone = a.c.createBiquadFilter()
+    tone.type = 'lowpass'
+    tone.frequency.value = 3200
+    const panL = a.c.createStereoPanner()
+    panL.pan.value = -0.7
+    const panR = a.c.createStereoPanner()
+    panR.pan.value = 0.7
+    const echoIn = a.c.createGain()
+    echoIn.gain.value = 1
+    echoIn.connect(dl)
+    dl.connect(tone).connect(dr)
+    dr.connect(fb).connect(dl)
+    const wet = a.c.createGain()
+    wet.gain.value = 0.38
+    dl.connect(panL).connect(wet)
+    dr.connect(panR).connect(wet)
+    wet.connect(bus)
+    wet.connect(verbIn)
+    echo = echoIn
   }
   return a
 }
@@ -80,8 +128,27 @@ function cowbell(c: AudioContext, at: number, midi: number, vel = 1, dest: Audio
   bp.type = 'bandpass'
   bp.frequency.value = f * 1.9
   bp.Q.value = 1.6
-  const out = envGain(c, at, 0.16 * vel, 0.002, 0.32, dest)
+  const out = envGain(c, at, 0.085 * vel, 0.002, 0.3, dest)
   bp.connect(out)
+  if (echo) out.connect(echo)
+  if (space) out.connect(space)
+  // glassy FM bell layered on top: this is what makes it float
+  const car = c.createOscillator()
+  const mod = c.createOscillator()
+  const modGain = c.createGain()
+  car.frequency.value = f
+  mod.frequency.value = f * 3.5
+  modGain.gain.setValueAtTime(f * 2.2, at)
+  modGain.gain.exponentialRampToValueAtTime(f * 0.05, at + 0.8)
+  mod.connect(modGain).connect(car.frequency)
+  const bell = envGain(c, at, 0.11 * vel, 0.004, 1.4, dest)
+  car.connect(bell)
+  if (echo) bell.connect(echo)
+  if (space) bell.connect(space)
+  car.start(at)
+  mod.start(at)
+  car.stop(at + 1.5)
+  mod.stop(at + 1.5)
   ;[1, 1.475].forEach((r) => {
     const o = c.createOscillator()
     o.type = 'square'
@@ -118,19 +185,21 @@ function kick(c: AudioContext, at: number) {
   window.dispatchEvent(new CustomEvent('curbs:beat', { detail: { at, delay: Math.max(0, at - c.currentTime) } }))
 }
 
-function noiseHit(c: AudioContext, noise: AudioBuffer, at: number, type: BiquadFilterType, freq: number, peak: number, decay: number, q = 0.8) {
+function noiseHit(c: AudioContext, noise: AudioBuffer, at: number, type: BiquadFilterType, freq: number, peak: number, decay: number, q = 0.8, wet = false) {
   const s = c.createBufferSource()
   s.buffer = noise
   const f = c.createBiquadFilter()
   f.type = type
   f.frequency.value = freq
   f.Q.value = q
-  s.connect(f).connect(envGain(c, at, peak, 0.001, decay, bus!))
+  const e = envGain(c, at, peak, 0.001, decay, bus!)
+  if (wet && space) e.connect(space)
+  s.connect(f).connect(e)
   s.start(at, Math.random() * 0.5)
   s.stop(at + decay + 0.05)
 }
 
-function pad(c: AudioContext, at: number, len: number, notes: number[]) {
+function pad(c: AudioContext, at: number, len: number, notes: number[], peak = 0.05) {
   const lp = c.createBiquadFilter()
   lp.type = 'lowpass'
   lp.frequency.setValueAtTime(400, at)
@@ -138,12 +207,13 @@ function pad(c: AudioContext, at: number, len: number, notes: number[]) {
   lp.frequency.linearRampToValueAtTime(500, at + len)
   const g = c.createGain()
   g.gain.setValueAtTime(0.0001, at)
-  g.gain.exponentialRampToValueAtTime(0.06, at + 0.4)
-  g.gain.setValueAtTime(0.06, at + len - 0.3)
+  g.gain.exponentialRampToValueAtTime(peak, at + 1.2)
+  g.gain.setValueAtTime(peak, at + len - 0.6)
   g.gain.exponentialRampToValueAtTime(0.0001, at + len)
   lp.connect(g).connect(bus!)
+  if (space) g.connect(space)
   notes.forEach((n) =>
-    [-7, 7].forEach((det) => {
+    [-12, 0, 12].forEach((det) => {
       const o = c.createOscillator()
       o.type = 'sawtooth'
       o.frequency.value = hz(n)
@@ -169,7 +239,7 @@ function scheduleStep(c: AudioContext, noise: AudioBuffer, s: number, at: number
 
   if (KICK.has(i) && !(bar === 7 && i === 10)) kick(c, at)
   if (CLAP.has(i)) {
-    noiseHit(c, noise, at, 'bandpass', 1500, 0.35, 0.16, 0.9)
+    noiseHit(c, noise, at, 'bandpass', 1500, 0.35, 0.16, 0.9, true)
     noiseHit(c, noise, at + 0.012, 'bandpass', 1500, 0.25, 0.12, 0.9)
   }
   // hats: 8ths, with 32nd rolls at the end of every 4th bar
@@ -177,8 +247,57 @@ function scheduleStep(c: AudioContext, noise: AudioBuffer, s: number, at: number
   if (i % 2 === 0 || roll) noiseHit(c, noise, at, 'highpass', 8000, i % 4 === 2 ? 0.11 : 0.07, 0.035)
   if (roll) noiseHit(c, noise, at + STEP / 2, 'highpass', 8500, 0.06, 0.03)
 
-  // dark pad across the second half
-  if (bar >= 4 && i === 0 && bar % 2 === 0) pad(c, at, STEP * 32, bar === 4 ? [52, 55, 59] : [50, 53, 57])
+  // nebula pad under everything, swelling in the second half
+  if (i === 0 && bar % 2 === 0) pad(c, at, STEP * 32, CHORDS[bar / 2], bar >= 4 ? 0.06 : 0.035)
+
+  // star sparkle: high plucks drifting across the stereo field (second half, plus a few in the first)
+  if ((bar >= 4 && i % 2 === 1) || (bar < 4 && i % 4 === 3 && bar % 2 === 1)) {
+    const chord = CHORDS[Math.floor(bar / 2)]
+    sparkle(c, at, chord[(s * 7) % chord.length] + 24 + (i % 3 === 0 ? 12 : 0), ((s * 37) % 17) / 8 - 1)
+  }
+
+  // whoosh riser into each half
+  if ((bar === 3 || bar === 7) && i === 8) riser(c, noise, at, STEP * 8)
+}
+
+const CHORDS = [
+  [52, 55, 59, 62],
+  [53, 57, 60, 64],
+  [48, 52, 55, 59],
+  [50, 53, 57, 60],
+]
+
+function sparkle(c: AudioContext, at: number, midi: number, pan: number) {
+  const o = c.createOscillator()
+  o.type = 'sine'
+  o.frequency.value = hz(midi)
+  const p = c.createStereoPanner()
+  p.pan.value = Math.max(-1, Math.min(1, pan))
+  const e = envGain(c, at, 0.035, 0.003, 0.5, p)
+  p.connect(bus!)
+  if (space) p.connect(space)
+  o.connect(e)
+  o.start(at)
+  o.stop(at + 0.6)
+}
+
+function riser(c: AudioContext, noise: AudioBuffer, at: number, len: number) {
+  const s = c.createBufferSource()
+  s.buffer = noise
+  s.loop = true
+  const f = c.createBiquadFilter()
+  f.type = 'bandpass'
+  f.Q.value = 2
+  f.frequency.setValueAtTime(300, at)
+  f.frequency.exponentialRampToValueAtTime(7000, at + len)
+  const g = c.createGain()
+  g.gain.setValueAtTime(0.0001, at)
+  g.gain.exponentialRampToValueAtTime(0.09, at + len * 0.95)
+  g.gain.exponentialRampToValueAtTime(0.0001, at + len + 0.05)
+  s.connect(f).connect(g).connect(bus!)
+  if (space) g.connect(space)
+  s.start(at)
+  s.stop(at + len + 0.1)
 }
 
 function tick() {
@@ -235,6 +354,7 @@ export function introSting() {
   notes.forEach(([n, s]) => cowbell(a.c, t + s * STEP, n))
   kick(a.c, t)
   bass808(a.c, t, 28, STEP * 16, 26)
+  pad(a.c, t, STEP * 18, [52, 59, 64, 71], 0.06)
   noiseHit(a.c, a.noise, t + 8 * STEP, 'bandpass', 1500, 0.35, 0.18, 0.9)
   if (!playing) bus!.gain.setTargetAtTime(0, t + STEP * 20, 0.3)
 }
