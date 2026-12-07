@@ -186,7 +186,7 @@ export function orbCatch() {
 
 // ---- Theme song on Home (replaces the old hum) ----
 
-let themeWanted = false
+let themeWanted = true // plays on every page; the Theme button turns it off
 
 /** Shared engine for the theme module. */
 export function audio() {
@@ -215,6 +215,7 @@ let installed = false
 export function installSoundEffects() {
   if (installed) return
   installed = true
+  themeWanted = true
   const onHome = () => window.location.pathname === '/'
 
   document.addEventListener(

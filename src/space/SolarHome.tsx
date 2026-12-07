@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { ArrowRight, Music, Minus, Plus, RotateCcw, X } from 'lucide-react'
-import { onSoundChange, setHumEnabled, sound, space, wantHum } from '../lib/sound'
+import { onSoundChange, setHumEnabled, sound, space } from '../lib/sound'
 import { SpaceScene, PLANETS } from './Scene'
 import type { BodyKey } from './Scene'
 import wordmark from '../assets/wordmark.png'
@@ -75,13 +75,11 @@ export default function SolarHome() {
     prevSel.current = sel
   }, [sel])
 
-  // the theme song loops while Home is open
+  // keep the Home music button in sync with the theme setting
   const [hum, setHum] = useState(sound.hum)
   useEffect(() => {
-    wantHum(true)
     const off = onSoundChange(() => setHum(sound.hum))
     return () => {
-      wantHum(false)
       off()
     }
   }, [])

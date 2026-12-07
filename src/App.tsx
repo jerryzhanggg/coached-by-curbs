@@ -7,7 +7,7 @@ import { supabase } from './lib/supabase'
 import { Logo } from './components/ui'
 import { Celebrations, FloatingOrb, Ticker } from './components/Flair'
 import { Fidgets } from './components/Fidgets'
-import { SoundToggle } from './components/SoundToggle'
+import { SoundToggle, ThemeToggle } from './components/SoundToggle'
 import Login from './pages/Login'
 import Home from './pages/Home'
 import Log from './pages/Log'
@@ -73,6 +73,7 @@ function Shell() {
             </NavLink>
           ))}
         </nav>
+        <ThemeToggle withLabel className="flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold text-dim hover:bg-white/5 hover:text-text" />
         <SoundToggle withLabel className="flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold text-dim hover:bg-white/5 hover:text-text" />
         <button type="button" onClick={() => void supabase.auth.signOut()} className="flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold text-dim hover:bg-white/5 hover:text-text">
           <LogOut size={18} /> Sign out
@@ -88,6 +89,7 @@ function Shell() {
             </NavLink>
             <div className="flex items-center gap-1">
               <span className="hidden text-[10px] text-dim/60 sm:inline">v {__BUILD__}</span>
+              <ThemeToggle className="rounded-full p-2 text-dim hover:text-text" />
               <SoundToggle className="rounded-full p-2 text-dim hover:text-text" />
               <button type="button" onClick={() => void supabase.auth.signOut()} className="rounded-full p-2 text-dim hover:text-text" aria-label="Sign out">
                 <LogOut size={18} />
