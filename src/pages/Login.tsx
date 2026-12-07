@@ -26,7 +26,7 @@ export default function Login() {
   return (
     <div className="pt-safe mx-auto flex min-h-svh max-w-sm flex-col justify-center px-6">
       <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.8 }} className="mb-10 flex flex-col items-center gap-5">
-        <Logo className="h-20" />
+        <Logo size="lg" />
         <div className="text-center">
           <p className="mt-1 text-xs uppercase tracking-[0.3em] text-dim">self-coached · est. 2026</p>
         </div>

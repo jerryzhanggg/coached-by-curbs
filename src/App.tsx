@@ -58,7 +58,7 @@ function Shell() {
       {/* Desktop: a sidebar instead of the phone tab bar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-line bg-ink/70 px-5 py-8 backdrop-blur-xl lg:flex">
         <NavLink to="/" aria-label="Home" className="mb-10 block">
-          <Logo className="h-10" />
+          <Logo size="md" />
         </NavLink>
         <nav className="flex flex-1 flex-col gap-1">
           {TABS.map(({ to, label, icon: Icon }) => (
@@ -85,7 +85,7 @@ function Shell() {
         <header className="pt-safe sticky top-0 z-30 bg-ink/60 backdrop-blur-xl">
           <div className="mx-auto flex max-w-lg items-center justify-between px-5 py-3 lg:hidden">
             <NavLink to="/" aria-label="Home">
-              <Logo className="h-7" />
+              <Logo size="sm" />
             </NavLink>
             <div className="flex items-center gap-1">
               <span className="hidden text-[10px] text-dim/60 sm:inline">v {__BUILD__}</span>
@@ -124,10 +124,10 @@ function Shell() {
       </div>
 
       {/* Phone: tab bar */}
-      <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-line bg-ink/80 backdrop-blur-xl lg:hidden">
+      <nav className="pb-tabbar fixed inset-x-0 bottom-0 z-30 border-t border-line bg-ink/85 backdrop-blur-xl lg:hidden">
         <div className="mx-auto flex max-w-lg justify-around px-2 pt-2">
           {TABS.map(({ to, label, icon: Icon }) => (
-            <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `relative flex w-16 flex-col items-center gap-1 pb-2 text-[11px] font-semibold ${isActive ? 'text-chrome' : 'text-dim'}`}>
+            <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `relative flex w-16 flex-col items-center gap-1 pb-1.5 text-[11px] font-semibold ${isActive ? 'text-chrome' : 'text-dim'}`}>
               {({ isActive }) => (
                 <>
                   {isActive && <motion.span layoutId="tab-glow" className="absolute -top-2 h-0.5 w-8 rounded-full bg-chrome shadow-[0_0_12px_2px_rgb(255_255_255_/_0.6)]" />}

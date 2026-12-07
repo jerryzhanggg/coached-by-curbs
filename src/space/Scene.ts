@@ -8,6 +8,9 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 
 export type BodyKey = 'ship' | 'log' | 'progress' | 'lifts' | 'training' | 'meals' | 'targets'
 
+/** How a planet reflects your progress: bigger, brighter, and flaring after a big moment. */
+export type Boost = { scale?: number; glow?: number; flare?: boolean }
+
 type PlanetDef = { key: Exclude<BodyKey, 'ship'>; name: string; tint: string; deep: string; kind: 'rock' | 'gas' | 'ice'; r: number; orbit: number; speed: number; ring?: boolean; moons?: number }
 
 export const PLANETS: PlanetDef[] = [
@@ -157,7 +160,10 @@ export class SpaceScene {
   private reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
   private system = new THREE.Group()
-  private planets: { def: PlanetDef; pivot: THREE.Group; mesh: THREE.Mesh; orbit: THREE.Mesh; label: HTMLDivElement; moons: { g: THREE.Group; s: number }[] }[] = []
+  private planets: { def: PlanetDef; pivot: THREE.Group; mesh: THREE.Mesh; orbit: THREE.Mesh; label: HTMLDivElement; moons: { g: THREE.Group; s: number }[]; halo: THREE.Sprite; boost: Required<Boost>; cur: { scale: number; glow: number } }[] = []
+  private myStars: { pts: THREE.Points; fresh: THREE.Sprite[] } | null = null
+  private consistency = 0.5
+  private diskK = 0.8
   private ship = new THREE.Group()
   private shipHits: THREE.Object3D[] = []
   private shipLabel!: HTMLDivElement
@@ -257,14 +263,14 @@ export class SpaceScene {
 
   private buildStars() {
     const stars = new THREE.Group()
-    stars.add(starLayer(this.phone ? 1600 : 3200, 160, 320, 0.6, 0xffffff, 0.85), starLayer(this.phone ? 300 : 700, 160, 320, 1.1, 0xdfe7ef, 0.9), starLayer(200, 160, 320, 1.6, 0xc9c4ff, 0.55))
+    stars.add(starLayer(this.phone ? 1600 : 3200, 160, 320, 0.6, 0xffffff, 0.85), starLayer(this.phone ? 300 : 700, 160, 320, 1.1, 0xdfe7ef, 0.9), starLayer(200, 160, 320, 1.6, 0xb8f5da, 0.55))
     stars.name = 'stars'
     this.scene.add(stars)
     ;([
-      ['#3a2f7a', 220, [-130, 40, -230]],
-      ['#1e2a55', 240, [160, -30, -250]],
-      ['#8a86c4', 120, [40, 90, -270]],
-      ['#1d5a4a', 200, [-40, -80, -210]],
+      ['#1d5a4a', 200, [-130, 40, -230]],
+      ['#2a2f36', 240, [160, -30, -250]],
+      ['#9aa1ab', 110, [40, 90, -270]],
+      ['#0e2a21', 260, [-40, -80, -210]],
     ] as const).forEach(([c, s, p]) => {
       const n = glowSprite(c, s, 0.32)
       n.material.fog = false
@@ -286,10 +292,10 @@ export class SpaceScene {
         depthWrite: false,
         side: THREE.DoubleSide,
         blending: THREE.AdditiveBlending,
-        uniforms: { t: { value: 0 }, lensed: { value: lensed ? 1 : 0 } },
+        uniforms: { t: { value: 0 }, lensed: { value: lensed ? 1 : 0 }, k: { value: 1 } },
         vertexShader: 'varying vec2 vUv;varying vec3 vPos;void main(){vUv=uv;vPos=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
         fragmentShader: `
-          uniform float t; uniform float lensed; varying vec3 vPos;
+          uniform float t; uniform float lensed; uniform float k; varying vec3 vPos;
           float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
           float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
             return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
@@ -301,10 +307,10 @@ export class SpaceScene {
             float swirl=a*3.+t*(1.8/(0.25+x))+r*1.6;
             float n=noise(vec2(swirl,r*3.))*.6+noise(vec2(swirl*2.1,r*7.))*.4;
             float bands=.55+.45*sin(r*9.-t*2.+n*4.);
-            vec3 hot=vec3(1.,.98,.95), mint=vec3(.62,.96,.82), deep=vec3(.22,.2,.45);
+            vec3 hot=vec3(1.,.99,.97), mint=vec3(.62,.96,.82), deep=vec3(.25,.85,.63);
             vec3 col=mix(hot,mint,smoothstep(0.,.45,x)); col=mix(col,deep,smoothstep(.45,1.,x));
             float fade=pow(1.-x,1.15)*smoothstep(0.,.04,x);
-            float alpha=clamp(fade*(.4+.7*n)*bands*(lensed>.5?.7:1.)*1.15,0.,1.);
+            float alpha=clamp(fade*(.4+.7*n)*bands*(lensed>.5?.7:1.)*1.15*k,0.,1.);
             gl_FragColor=vec4(col*alpha*1.05,alpha);
           }`,
       })
@@ -400,7 +406,10 @@ export class SpaceScene {
         mesh.add(mp)
         moons.push({ g: mp, s: 1.3 - k * 0.5 })
       }
-      this.planets.push({ def, pivot, mesh, orbit, label: this.makeLabel(def.name.toUpperCase()), moons })
+      const halo = glowSprite(def.tint, def.r * 7, 1)
+      ;(halo.material as THREE.SpriteMaterial).opacity = 0
+      mesh.add(halo)
+      this.planets.push({ def, pivot, mesh, orbit, label: this.makeLabel(def.name.toUpperCase()), moons, halo, boost: { scale: 1, glow: 0, flare: false }, cur: { scale: 1, glow: 0 } })
     })
   }
 
@@ -587,6 +596,61 @@ export class SpaceScene {
   private wp = new THREE.Vector3()
   private one = new THREE.Vector3()
 
+  /** A star for every workout you've logged, spread along two spiral arms around the system. */
+  setWorkoutStars(dates: string[]) {
+    if (this.myStars) {
+      this.scene.remove(this.myStars.pts)
+      this.myStars.fresh.forEach((f) => this.scene.remove(f))
+      this.myStars.pts.geometry.dispose()
+    }
+    const sorted = [...new Set(dates)].sort()
+    const n = sorted.length
+    const pos = new Float32Array(n * 3)
+    const col = new Float32Array(n * 3)
+    const today = new Date()
+    const fresh: THREE.Sprite[] = []
+    sorted.forEach((d, i) => {
+      // deterministic spot per date: older workouts sit further out along the arms
+      let h = 0
+      for (const ch of d) h = (h * 31 + ch.charCodeAt(0)) >>> 0
+      const rand = (k: number) => ((Math.sin(h * 0.001 + k * 12.9898) * 43758.5453) % 1 + 1) % 1
+      const arm = i % 2
+      const u = i / Math.max(1, n - 1)
+      const rr = 27.5 + (1 - u) * 16 + rand(1) * 2.5
+      const ang = arm * Math.PI + rr * 0.32 + rand(2) * 0.35
+      pos.set([Math.cos(ang) * rr, (rand(3) - 0.5) * 1.6, Math.sin(ang) * rr], i * 3)
+      const age = (today.getTime() - new Date(`${d}T12:00:00`).getTime()) / 864e5
+      const mint = age < 7
+      col.set(mint ? [0.7, 1, 0.88] : [0.95, 0.96, 1], i * 3)
+      if (age < 1.5) {
+        const f = glowSprite('#9ff5d0', 2.4, 0.9)
+        f.position.set(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2])
+        this.system.add(f)
+        fresh.push(f)
+      }
+    })
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3))
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3))
+    const pts = new THREE.Points(g, new THREE.PointsMaterial({ map: glowTexture('#ffffff'), size: 2.2, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }))
+    pts.name = 'myStars'
+    this.system.add(pts)
+    this.myStars = { pts, fresh }
+  }
+
+  /** Planets grow, glow and flare with your progress. */
+  setBoosts(b: Partial<Record<Exclude<BodyKey, 'ship'>, Boost>>) {
+    for (const p of this.planets) {
+      const v = b[p.def.key] ?? {}
+      p.boost = { scale: Math.min(1.45, Math.max(0.8, v.scale ?? 1)), glow: Math.min(1, Math.max(0, v.glow ?? 0)), flare: !!v.flare }
+    }
+  }
+
+  /** 0–1: how consistent this week has been. Feeds the black hole's accretion disk. */
+  setConsistency(c: number) {
+    this.consistency = Math.min(1, Math.max(0, c))
+  }
+
   private frame = () => {
     const dt = Math.min(this.clock.getDelta(), 0.05)
     const t = this.clock.elapsedTime
@@ -604,7 +668,28 @@ export class SpaceScene {
       }
     }
     // black hole: disk swirl, lensed halo faces the camera, matter spirals in
-    this.bhDisks.forEach((m) => (m.uniforms.t.value = t))
+    // the disk thickens and brightens with a consistent week
+    this.diskK += (0.45 + this.consistency * 0.95 - this.diskK) * ease(1.5)
+    this.bhDisks.forEach((m) => {
+      m.uniforms.t.value = t
+      m.uniforms.k.value = this.diskK
+    })
+    for (const p of this.planets) {
+      p.cur.scale += (p.boost.scale - p.cur.scale) * ease(2)
+      const flare = p.boost.flare ? 0.55 + 0.45 * Math.sin(t * 3.2) : 0
+      p.cur.glow += (Math.max(p.boost.glow * 0.55, flare) - p.cur.glow) * ease(4)
+      p.mesh.scale.setScalar(p.cur.scale)
+      ;(p.halo.material as THREE.SpriteMaterial).opacity = p.cur.glow
+      const hs = p.def.r * 7 * (1 + (p.boost.flare ? 0.25 * Math.sin(t * 3.2) : 0))
+      p.halo.scale.set(hs, hs, 1)
+    }
+    if (this.myStars) {
+      ;(this.myStars.pts.material as THREE.PointsMaterial).size = 2.2 + Math.sin(t * 1.7) * 0.2
+      this.myStars.fresh.forEach((f, i) => {
+        const s = 2 + 1.4 * (0.5 + 0.5 * Math.sin(t * 2.4 + i))
+        f.scale.set(s, s, 1)
+      })
+    }
     const lensed = this.ship.getObjectByName('lensed')
     const photon = this.ship.getObjectByName('photon')
     lensed?.lookAt(this.camera.position)

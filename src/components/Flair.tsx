@@ -211,7 +211,7 @@ export function Celebrations() {
     return () => window.removeEventListener('curbs:celebrate', on)
   }, [])
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+92px)] z-[70] flex flex-col items-center gap-2 lg:bottom-10 lg:left-64">
+    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--tabbar-h)+16px)] z-[70] flex flex-col items-center gap-2 lg:bottom-10 lg:left-64">
       <AnimatePresence>
         {toasts.map((t) => (
           <motion.div

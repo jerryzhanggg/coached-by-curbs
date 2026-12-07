@@ -8,7 +8,8 @@ import { SpaceScene, PLANETS } from './Scene'
 import type { BodyKey } from './Scene'
 import wordmark from '../assets/wordmark.png'
 import { must, supabase } from '../lib/supabase'
-import type { DayType, Lift, LogRow, MealItem, SplitDay, Target } from '../lib/supabase'
+import type { DayType, Lift, LiftSet, LogRow, MealItem, SplitDay, Target } from '../lib/supabase'
+import { galaxyState } from '../lib/galaxy'
 import { buildWeeks, toneOf } from '../lib/weeks'
 import { fmt, fmtInt, fmtSigned, niceDate, todayISO, todayName } from '../lib/format'
 import { GlowButton, Pill, useData } from '../components/ui'
@@ -16,12 +17,13 @@ import { TrendChart } from '../components/TrendChart'
 import HomeCards from '../pages/HomeCards'
 
 async function load() {
-  const [logs, split, targets, lifts, meals] = await Promise.all([
+  const [logs, split, targets, lifts, meals, sets] = await Promise.all([
     supabase.from('daily_log').select('*').order('date'),
     supabase.from('training_split').select('*').order('sort_order'),
     supabase.from('targets').select('*'),
     supabase.from('lifts').select('*').order('sort_order'),
     supabase.from('meal_items').select('*').order('sort_order'),
+    supabase.from('lift_sets').select('*').order('date'),
   ])
   return {
     logs: must<LogRow[]>(logs),
@@ -29,6 +31,7 @@ async function load() {
     targets: must<Target[]>(targets),
     lifts: must<Lift[]>(lifts),
     meals: must<MealItem[]>(meals),
+    sets: must<LiftSet[]>(sets),
   }
 }
 type Data = Awaited<ReturnType<typeof load>>
@@ -86,6 +89,16 @@ export default function SolarHome() {
 
   const weeks = data ? buildWeeks(data.logs) : []
   const latest = weeks.filter((w) => w.complete).at(-1) ?? null
+  const galaxy = data ? galaxyState(data.logs, data.sets, weeks) : null
+
+  // your galaxy: a star per workout, planets that grow and glow, a disk that thickens with consistency
+  useEffect(() => {
+    if (!galaxy || !scene.current) return
+    scene.current.setWorkoutStars(galaxy.workouts)
+    scene.current.setBoosts(galaxy.boosts)
+    scene.current.setConsistency(galaxy.consistency)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data])
 
   return (
     <>
@@ -108,6 +121,11 @@ export default function SolarHome() {
                 </span>
               )}
               {latest && <Pill tone={toneOf(latest.status)}>{latest.status}</Pill>}
+              {galaxy && (
+                <span className="text-text">
+                  ✦ {galaxy.workouts.length} <span className="text-dim">stars</span>
+                </span>
+              )}
               <span className="hidden sm:inline">Drag to rotate · tap a planet or Today</span>
                           </div>
           </motion.div>
@@ -119,7 +137,7 @@ export default function SolarHome() {
         {sel && (
           <motion.aside
             key={sel}
-            className="card fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+84px)] z-20 max-h-[56vh] overflow-y-auto p-5 lg:inset-x-auto lg:bottom-6 lg:right-6 lg:top-20 lg:max-h-none lg:w-[400px]"
+            className="card fixed inset-x-3 bottom-[calc(var(--tabbar-h)+12px)] z-20 max-h-[56vh] overflow-y-auto p-5 lg:inset-x-auto lg:bottom-6 lg:right-6 lg:top-20 lg:max-h-none lg:w-[400px]"
             initial={{ opacity: 0, y: 40, rotateY: -8 }}
             animate={{ opacity: 1, y: 0, rotateY: 0 }}
             exit={{ opacity: 0, y: 40 }}
@@ -140,17 +158,17 @@ export default function SolarHome() {
 
       {/* Zoom controls */}
       {!sel && (
-        <div className="fixed bottom-[calc(env(safe-area-inset-bottom)+96px)] right-4 z-10 flex flex-col gap-1.5 rounded-full border border-line bg-ink/60 p-1 backdrop-blur-md lg:bottom-6 lg:right-6">
-          <button type="button" aria-label="Zoom in" onClick={() => scene.current?.zoomBy(1 / 1.2)} className="pill grid h-9 w-9 place-items-center rounded-full text-dim hover:text-text">
+        <div className="fixed bottom-[calc(var(--tabbar-h)+12px)] right-2.5 z-10 flex flex-col gap-0.5 rounded-full border border-line bg-ink/60 p-0.5 backdrop-blur-md lg:bottom-6 lg:right-6 lg:gap-1.5 lg:p-1">
+          <button type="button" aria-label="Zoom in" onClick={() => scene.current?.zoomBy(1 / 1.2)} className="pill grid h-8 w-8 place-items-center rounded-full lg:h-9 lg:w-9 text-dim hover:text-text">
             <Plus size={16} />
           </button>
-          <button type="button" aria-label="Zoom out" onClick={() => scene.current?.zoomBy(1.2)} className="pill grid h-9 w-9 place-items-center rounded-full text-dim hover:text-text">
+          <button type="button" aria-label="Zoom out" onClick={() => scene.current?.zoomBy(1.2)} className="pill grid h-8 w-8 place-items-center rounded-full lg:h-9 lg:w-9 text-dim hover:text-text">
             <Minus size={16} />
           </button>
-          <button type="button" aria-label={hum ? 'Turn off theme song' : 'Turn on theme song'} onClick={() => setHumEnabled(!hum)} className={`pill grid h-9 w-9 place-items-center rounded-full hover:text-text ${hum ? 'text-text' : 'text-dim/50'}`}>
+          <button type="button" aria-label={hum ? 'Turn off theme song' : 'Turn on theme song'} onClick={() => setHumEnabled(!hum)} className={`pill grid h-8 w-8 place-items-center rounded-full lg:h-9 lg:w-9 hover:text-text ${hum ? 'text-text' : 'text-dim/50'}`}>
             <Music size={15} />
           </button>
-          <button type="button" aria-label="Reset view" onClick={() => scene.current?.resetView()} className="pill grid h-9 w-9 place-items-center rounded-full text-dim hover:text-text">
+          <button type="button" aria-label="Reset view" onClick={() => scene.current?.resetView()} className="pill grid h-8 w-8 place-items-center rounded-full lg:h-9 lg:w-9 text-dim hover:text-text">
             <RotateCcw size={15} />
           </button>
         </div>

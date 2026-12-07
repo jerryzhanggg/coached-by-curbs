@@ -3,23 +3,28 @@ import type { ReactNode } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { X } from 'lucide-react'
 import type { Tone } from '../lib/weeks'
-import wordmark from '../assets/wordmark.png'
+import acrtMark from '../assets/acrt-mark.svg'
 import { RevealText, celebrate } from './Flair'
 import { chrome } from '../lib/sound'
 import { buzz, replay } from './Fidgets'
 
-export function Logo({ className = 'h-9' }: { className?: string }) {
+/** ACRT header lockup: the black-hole mark beside the wordmark. */
+export function Logo({ size = 'md' }: { size?: 'sm' | 'md' | 'lg' }) {
+  const s = { sm: { mark: 'h-9 w-9', word: 'text-[22px]' }, md: { mark: 'h-12 w-12', word: 'text-[28px]' }, lg: { mark: 'h-24 w-24', word: 'text-6xl' } }[size]
   return (
-    <img
-      src={wordmark}
-      alt="Curbs"
-      draggable={false}
+    <span
+      className="inline-flex select-none items-center gap-2.5"
+      aria-label="ACRT"
       onPointerDown={(e) => {
-        replay(e.currentTarget, 'logo-spin')
+        replay(e.currentTarget.firstElementChild as HTMLElement, 'logo-spin')
         buzz([8, 40, 8])
       }}
-      className={`breathe w-auto select-none ${className}`}
-    />
+    >
+      <img src={acrtMark} alt="" draggable={false} className={`breathe ${s.mark}`} />
+      <span className={`font-brand leading-none font-black tracking-[0.08em] text-[#eef0f2] ${s.word}`} style={{ fontStretch: '125%' }}>
+        ACRT
+      </span>
+    </span>
   )
 }
 

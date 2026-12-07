@@ -2,24 +2,24 @@
 @import '@fontsource-variable/inter';
 @import '@fontsource/cinzel/600.css';
 @import '@fontsource/cinzel/700.css';
+@import '@fontsource-variable/archivo/wdth.css';
 
 @theme {
   --font-sans: 'Inter Variable', system-ui, sans-serif;
   --font-display: 'Cinzel', Georgia, serif;
   --font-brand: 'Archivo Variable', 'Inter Variable', sans-serif;
-  /* Galactic palette: deep space indigo, nebula chrome, a soft mint for progress */
-  --color-ink: #08080b;
-  --color-panel: #0c0c14;
-  --color-panel-2: #12121c;
-  --color-line: rgb(150 150 210 / 0.14);
+  /* ACRT palette: black space, chrome, and a soft mint for progress */
+  --color-ink: #000000;
+  --color-panel: #070908;
+  --color-panel-2: #0d110f;
+  --color-line: #1c2621;
   --color-text: #f5f5f3;
   --color-dim: #a3a6ac;
   --color-mint: #9ff5d0;
   --color-mint-deep: #2e7a62;
   --color-mint-ink: #0b2a20;
-  --color-nebula: #8a86c4;
   --color-chrome: #f2f4f8;
-  --color-chrome-ink: #0b0b12;
+  --color-chrome-ink: #0a0b0d;
   --color-warn: #f5c542;
   --color-bad: #ff8a8a;
 }
@@ -27,8 +27,8 @@
 html,
 body {
   background:
-    radial-gradient(ellipse 120% 80% at 25% 15%, #151530 0%, transparent 60%),
-    radial-gradient(ellipse 90% 70% at 90% 90%, rgb(46 122 98 / 0.12) 0%, transparent 60%),
+    radial-gradient(ellipse 110% 70% at 25% 10%, rgb(159 245 208 / 0.07) 0%, transparent 60%),
+    radial-gradient(ellipse 90% 70% at 90% 95%, rgb(210 214 220 / 0.05) 0%, transparent 60%),
     var(--color-ink);
   background-attachment: fixed;
   color: var(--color-text);
@@ -51,9 +51,8 @@ textarea {
   pointer-events: none;
   z-index: 0;
   background:
-    radial-gradient(closest-side at 30% 40%, rgb(138 134 196 / 0.2), transparent),
-    radial-gradient(closest-side at 72% 28%, rgb(94 98 144 / 0.28), transparent),
-    radial-gradient(closest-side at 55% 70%, rgb(159 245 208 / 0.08), transparent);
+    radial-gradient(closest-side at 30% 40%, rgb(210 214 220 / 0.12), transparent),
+    radial-gradient(closest-side at 72% 28%, rgb(63 217 160 / 0.16), transparent);
   filter: blur(10px);
   animation: aurora 22s ease-in-out infinite;
 }
@@ -95,7 +94,7 @@ textarea {
   /* a faint chrome sheen rides on top of the card color; it sweeps across on entry and on hover */
   background:
     linear-gradient(115deg, transparent 38%, rgb(255 255 255 / 0.075) 50%, transparent 62%),
-    linear-gradient(180deg, rgb(20 20 34 / 0.86), rgb(12 12 20 / 0.86));
+    linear-gradient(180deg, rgb(14 19 17 / 0.88), rgb(7 9 8 / 0.88));
   background-size:
     260% 100%,
     100% 100%;
@@ -166,11 +165,11 @@ textarea {
   }
 }
 .chrome-fill {
-  /* chrome with nebula reflections, from the galactic logo */
-  background: linear-gradient(170deg, #ffffff 0%, #cfd1e6 30%, #a9a6d6 48%, #f2f4f8 60%, #c9ebf0 100%);
+  /* polished silver, from the ACRT wordmark */
+  background: linear-gradient(180deg, #ffffff 0%, #d3d6db 40%, #a9aeb5 54%, #eef0f2 66%, #c9ced6 100%);
 }
 .chrome-text {
-  background: linear-gradient(180deg, #ffffff 0%, #cfd1e6 35%, #7e7cb8 52%, #f2f4f8 64%, #b9e4ec 100%);
+  background: linear-gradient(180deg, #ffffff 0%, #d3d6db 40%, #7e848c 54%, #eef0f2 66%, #a9aeb5 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -189,6 +188,13 @@ textarea {
 
 .pb-safe {
   padding-bottom: env(safe-area-inset-bottom);
+}
+/* Phone tab bar: sit just above the home indicator instead of leaving a tall empty strip */
+.pb-tabbar {
+  padding-bottom: min(env(safe-area-inset-bottom), 18px);
+}
+:root {
+  --tabbar-h: calc(58px + min(env(safe-area-inset-bottom), 18px));
 }
 .pt-safe {
   padding-top: env(safe-area-inset-top);
