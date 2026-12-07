@@ -1,6 +1,8 @@
 import { useState } from 'react'
-import { motion } from 'framer-motion'
-import { Play, Plus, Star, TrendingUp } from 'lucide-react'
+import { useSearchParams } from 'react-router-dom'
+import { AnimatePresence, motion } from 'framer-motion'
+import { Dumbbell, Play, Plus, Star, TrendingUp } from 'lucide-react'
+import { GymMode } from '../components/GymMode'
 import { must, supabase } from '../lib/supabase'
 import { chrome } from '../lib/sound'
 import { celebrate } from '../components/Flair'
@@ -40,6 +42,9 @@ export default function Lifts() {
   const [chip, setChip] = useState<(typeof CHIPS)[number]>('All')
   const [editing, setEditing] = useState<Partial<Lift> | null>(null)
   const [logging, setLogging] = useState<Lift | null>(null)
+  const [params, setParams] = useSearchParams()
+  const gym = params.get('gym') === '1'
+  const setGym = (on: boolean) => setParams(on ? { gym: '1' } : {}, { replace: true })
   if (!data) return <Loading error={error} />
 
   const shown = data.lifts.filter((l) => {
@@ -49,7 +54,21 @@ export default function Lifts() {
 
   return (
     <div>
-      <PageTitle right={<GlowButton onClick={() => setEditing({})}><Plus size={16} /> Lift</GlowButton>}>Lifts</PageTitle>
+      <PageTitle
+        right={
+          <div className="flex gap-2">
+            <button type="button" onClick={() => setEditing({})} aria-label="Add a lift" className="pill grid h-10 w-10 place-items-center rounded-full border border-line text-dim">
+              <Plus size={18} />
+            </button>
+            <GlowButton onClick={() => setGym(true)}>
+              <Dumbbell size={16} /> Gym mode
+            </GlowButton>
+          </div>
+        }
+      >
+        Lifts
+      </PageTitle>
+      <AnimatePresence>{gym && <GymMode lifts={data.lifts} sets={data.sets} onClose={() => setGym(false)} onSaved={reload} />}</AnimatePresence>
       <div className="no-scrollbar -mx-3 -mt-3 mb-1 flex gap-2 overflow-x-auto px-3 pb-3 pt-3">
         {CHIPS.map((c) => (
           <button key={c} type="button" onClick={() => setChip(c)} className={`pill rounded-full px-4 py-1.5 text-sm font-semibold ${c === chip ? 'glow-btn chrome-fill text-chrome-ink' : 'border border-line text-dim'}`}>

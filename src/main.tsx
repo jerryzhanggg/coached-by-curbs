@@ -6,6 +6,21 @@ import { installSoundEffects } from './lib/sound'
 
 installSoundEffects()
 
+/**
+ * iOS 26 home-screen apps can end the page ~34 pt above the bottom of the screen (above the
+ * home bar) while still reporting that space as a safe-area inset, so the tab bar ends up with
+ * a tall empty strip under it. Detect that and drop the extra padding.
+ */
+function fitTabBar() {
+  const nav = navigator as Navigator & { standalone?: boolean }
+  const standalone = window.matchMedia('(display-mode: standalone)').matches || nav.standalone === true
+  const gap = window.screen.height - window.innerHeight
+  document.documentElement.style.setProperty('--nav-pad', standalone && gap > 20 ? '4px' : 'min(env(safe-area-inset-bottom), 18px)')
+}
+fitTabBar()
+window.addEventListener('resize', fitTabBar)
+window.addEventListener('orientationchange', fitTabBar)
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />

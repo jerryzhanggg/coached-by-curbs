@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { Dumbbell } from 'lucide-react'
+import { todaysSession } from '../components/GymMode'
 import { motion } from 'framer-motion'
 import { Sparkles } from 'lucide-react'
 import { must, supabase } from '../lib/supabase'
@@ -94,7 +96,14 @@ export default function HomeCards({ compact = false }: { compact?: boolean }) {
           <p className="text-sm text-dim">{niceDate(todayISO(), true)}</p>
           <h1 className="font-display text-3xl font-bold lg:text-4xl"><RevealText text="Hey Jerry" /></h1>
         </div>
-        <GlowButton onClick={() => navigate('/log')}>{loggedToday ? 'Logged ✓' : 'Log today'}</GlowButton>
+        <div className="flex gap-2">
+          {todaysSession() && (
+            <button type="button" onClick={() => navigate('/lifts?gym=1')} aria-label="Gym mode" className="pill grid h-10 w-10 place-items-center rounded-full border border-line text-dim hover:text-text">
+              <Dumbbell size={18} />
+            </button>
+          )}
+          <GlowButton onClick={() => navigate('/log')}>{loggedToday ? 'Logged ✓' : 'Log today'}</GlowButton>
+        </div>
       </div>
 
       <motion.section className={`card card-hot p-5 ${compact ? '' : 'lg:col-span-2'}`} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>

@@ -191,10 +191,10 @@ textarea {
 }
 /* Phone tab bar: sit just above the home indicator instead of leaving a tall empty strip */
 .pb-tabbar {
-  padding-bottom: min(env(safe-area-inset-bottom), 18px);
+  padding-bottom: var(--nav-pad, min(env(safe-area-inset-bottom), 18px));
 }
 :root {
-  --tabbar-h: calc(58px + min(env(safe-area-inset-bottom), 18px));
+  --tabbar-h: calc(58px + var(--nav-pad, min(env(safe-area-inset-bottom), 18px)));
 }
 .pt-safe {
   padding-top: env(safe-area-inset-top);
