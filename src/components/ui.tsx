@@ -33,7 +33,7 @@ export function PageTitle({ children, right }: { children: ReactNode; right?: Re
 }
 
 const TONES: Record<Tone, string> = {
-  good: 'bg-mint/15 text-mint ring-1 ring-mint/40 shadow-[0_0_18px_-4px_rgb(61_220_151_/_0.7)]',
+  good: 'bg-mint/15 text-mint ring-1 ring-mint/40 shadow-[0_0_18px_-4px_rgb(159_245_208_/_0.7)]',
   warn: 'bg-warn/15 text-warn ring-1 ring-warn/40',
   bad: 'bg-bad/15 text-bad ring-1 ring-bad/40',
   quiet: 'bg-white/5 text-dim ring-1 ring-white/10',

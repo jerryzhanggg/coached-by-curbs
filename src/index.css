@@ -6,24 +6,31 @@
 @theme {
   --font-sans: 'Inter Variable', system-ui, sans-serif;
   --font-display: 'Cinzel', Georgia, serif;
-  --color-ink: #0b0f0d;
-  --color-panel: #121815;
-  --color-panel-2: #18201c;
-  --color-line: rgb(255 255 255 / 0.08);
-  --color-text: #e8eeea;
-  --color-dim: #93a39b;
-  --color-mint: #3ddc97;
-  --color-mint-deep: #18664e;
-  --color-mint-ink: #0d2b20;
-  --color-chrome: #e9ebee;
-  --color-chrome-ink: #111216;
+  --font-brand: 'Archivo Variable', 'Inter Variable', sans-serif;
+  /* Galactic palette: deep space indigo, nebula chrome, a soft mint for progress */
+  --color-ink: #08080b;
+  --color-panel: #0c0c14;
+  --color-panel-2: #12121c;
+  --color-line: rgb(150 150 210 / 0.14);
+  --color-text: #f5f5f3;
+  --color-dim: #a3a6ac;
+  --color-mint: #9ff5d0;
+  --color-mint-deep: #2e7a62;
+  --color-mint-ink: #0b2a20;
+  --color-nebula: #8a86c4;
+  --color-chrome: #f2f4f8;
+  --color-chrome-ink: #0b0b12;
   --color-warn: #f5c542;
   --color-bad: #ff8a8a;
 }
 
 html,
 body {
-  background: var(--color-ink);
+  background:
+    radial-gradient(ellipse 120% 80% at 25% 15%, #151530 0%, transparent 60%),
+    radial-gradient(ellipse 90% 70% at 90% 90%, rgb(46 122 98 / 0.12) 0%, transparent 60%),
+    var(--color-ink);
+  background-attachment: fixed;
   color: var(--color-text);
   font-family: var(--font-sans);
   -webkit-tap-highlight-color: transparent;
@@ -44,8 +51,9 @@ textarea {
   pointer-events: none;
   z-index: 0;
   background:
-    radial-gradient(closest-side at 30% 40%, rgb(200 205 212 / 0.16), transparent),
-    radial-gradient(closest-side at 72% 28%, rgb(24 102 78 / 0.32), transparent);
+    radial-gradient(closest-side at 30% 40%, rgb(138 134 196 / 0.2), transparent),
+    radial-gradient(closest-side at 72% 28%, rgb(94 98 144 / 0.28), transparent),
+    radial-gradient(closest-side at 55% 70%, rgb(159 245 208 / 0.08), transparent);
   filter: blur(10px);
   animation: aurora 22s ease-in-out infinite;
 }
@@ -87,7 +95,7 @@ textarea {
   /* a faint chrome sheen rides on top of the card color; it sweeps across on entry and on hover */
   background:
     linear-gradient(115deg, transparent 38%, rgb(255 255 255 / 0.075) 50%, transparent 62%),
-    linear-gradient(180deg, rgb(24 32 28 / 0.88), rgb(18 24 21 / 0.88));
+    linear-gradient(180deg, rgb(20 20 34 / 0.86), rgb(12 12 20 / 0.86));
   background-size:
     260% 100%,
     100% 100%;
@@ -158,7 +166,14 @@ textarea {
   }
 }
 .chrome-fill {
-  background: linear-gradient(180deg, #ffffff 0%, #d9dce0 45%, #a9aeb5 55%, #eef0f2 100%);
+  /* chrome with nebula reflections, from the galactic logo */
+  background: linear-gradient(170deg, #ffffff 0%, #cfd1e6 30%, #a9a6d6 48%, #f2f4f8 60%, #c9ebf0 100%);
+}
+.chrome-text {
+  background: linear-gradient(180deg, #ffffff 0%, #cfd1e6 35%, #7e7cb8 52%, #f2f4f8 64%, #b9e4ec 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 .card-hot {
   border-color: rgb(255 255 255 / 0.28);

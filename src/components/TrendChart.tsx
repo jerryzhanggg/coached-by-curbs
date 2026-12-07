@@ -48,12 +48,12 @@ export function TrendChart({ daily, weekly, height = 180, narrow = false }: { da
       ))}
       {weekly.length > 1 && (
         <>
-          <motion.path d={line} fill="none" stroke="#3ddc97" strokeWidth={8} strokeOpacity={0.18} strokeLinecap="round" strokeLinejoin="round" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.4, ease: 'easeInOut' }} />
-          <motion.path d={line} fill="none" stroke="#3ddc97" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.4, ease: 'easeInOut' }} />
+          <motion.path d={line} fill="none" stroke="#9ff5d0" strokeWidth={8} strokeOpacity={0.18} strokeLinecap="round" strokeLinejoin="round" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.4, ease: 'easeInOut' }} />
+          <motion.path d={line} fill="none" stroke="#9ff5d0" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.4, ease: 'easeInOut' }} />
         </>
       )}
       {weekly.map((p, i) => (
-        <motion.circle key={`w${p.x}`} cx={X(p.x)} cy={Y(p.y)} r={3.5} fill="#3ddc97" initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ delay: 0.3 + i * 0.15 }} />
+        <motion.circle key={`w${p.x}`} cx={X(p.x)} cy={Y(p.y)} r={3.5} fill="#9ff5d0" initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ delay: 0.3 + i * 0.15 }} />
       ))}
     </svg>
   )
@@ -69,7 +69,7 @@ export function Sparkline({ values }: { values: number[] }) {
   const pts = values.map((v, i) => `${((i / (values.length - 1)) * W).toFixed(1)},${(H - 2 - ((v - min) / Math.max(max - min, 1)) * (H - 4)).toFixed(1)}`).join(' ')
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="h-6 w-20" aria-hidden>
-      <polyline points={pts} fill="none" stroke="#3ddc97" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+      <polyline points={pts} fill="none" stroke="#9ff5d0" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   )
 }

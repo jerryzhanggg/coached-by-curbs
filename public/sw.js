@@ -1,5 +1,5 @@
 // Keeps the app shell on the phone so it opens instantly. Data always comes fresh from Supabase.
-const CACHE = 'curbs-shell-v2'
+const CACHE = 'curbs-shell-v3'
 const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png']
 
 self.addEventListener('install', (event) => {

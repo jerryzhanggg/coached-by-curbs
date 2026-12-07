@@ -335,7 +335,7 @@ function DayTimeline({ groups, dayType, split }: { groups: { name: string; items
         {slots.map((s, i) => (
           <li key={i} className={`relative transition-opacity ${current >= 0 && i < current ? 'opacity-45' : ''}`}>
             {i === current && <span className="absolute -left-[25px] top-1.5 h-2.5 w-2.5 animate-ping rounded-full bg-mint/70" />}
-            <span className={`absolute -left-[25px] top-1.5 h-2.5 w-2.5 rounded-full ${i === current ? 'bg-mint shadow-[0_0_12px_rgb(61_220_151_/_0.9)]' : dot[s.kind]}`} />
+            <span className={`absolute -left-[25px] top-1.5 h-2.5 w-2.5 rounded-full ${i === current ? 'bg-mint shadow-[0_0_12px_rgb(159_245_208_/_0.9)]' : dot[s.kind]}`} />
             <p className={`text-[11px] font-semibold uppercase tracking-widest ${i === current ? 'text-mint' : 'text-dim'}`}>
               {s.time}
               {i === current && <span className="ml-2 rounded-full bg-mint/15 px-1.5 py-0.5 text-[10px] text-mint">Now</span>}

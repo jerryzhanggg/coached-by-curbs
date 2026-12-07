@@ -12,7 +12,7 @@ type PlanetDef = { key: Exclude<BodyKey, 'ship'>; name: string; tint: string; de
 
 export const PLANETS: PlanetDef[] = [
   { key: 'log', name: 'Log', tint: '#c9d2db', deep: '#2a2f36', kind: 'rock', r: 1.05, orbit: 7.5, speed: 0.34 },
-  { key: 'progress', name: 'Progress', tint: '#3ddc97', deep: '#0b2a1f', kind: 'ice', r: 1.2, orbit: 10.5, speed: 0.27, moons: 1 },
+  { key: 'progress', name: 'Progress', tint: '#9ff5d0', deep: '#1d4a3e', kind: 'ice', r: 1.2, orbit: 10.5, speed: 0.27, moons: 1 },
   { key: 'lifts', name: 'Lifts', tint: '#e3e6ea', deep: '#3a3f46', kind: 'gas', r: 1.45, orbit: 14, speed: 0.2, ring: true },
   { key: 'training', name: 'Training', tint: '#9aa6b4', deep: '#1c2129', kind: 'rock', r: 1.1, orbit: 17.5, speed: 0.15 },
   { key: 'meals', name: 'Meals', tint: '#d9ccb4', deep: '#2b241a', kind: 'gas', r: 1.3, orbit: 21, speed: 0.11, moons: 2 },
@@ -257,14 +257,14 @@ export class SpaceScene {
 
   private buildStars() {
     const stars = new THREE.Group()
-    stars.add(starLayer(this.phone ? 1600 : 3200, 160, 320, 0.6, 0xffffff, 0.85), starLayer(this.phone ? 300 : 700, 160, 320, 1.1, 0xdfe7ef, 0.9), starLayer(200, 160, 320, 1.6, 0xb8f5da, 0.55))
+    stars.add(starLayer(this.phone ? 1600 : 3200, 160, 320, 0.6, 0xffffff, 0.85), starLayer(this.phone ? 300 : 700, 160, 320, 1.1, 0xdfe7ef, 0.9), starLayer(200, 160, 320, 1.6, 0xc9c4ff, 0.55))
     stars.name = 'stars'
     this.scene.add(stars)
     ;([
-      ['#18664e', 200, [-130, 40, -230]],
-      ['#2a3340', 240, [160, -30, -250]],
-      ['#9aa6b4', 120, [40, 90, -270]],
-      ['#0b2a1f', 260, [-40, -80, -210]],
+      ['#3a2f7a', 220, [-130, 40, -230]],
+      ['#1e2a55', 240, [160, -30, -250]],
+      ['#8a86c4', 120, [40, 90, -270]],
+      ['#1d5a4a', 200, [-40, -80, -210]],
     ] as const).forEach(([c, s, p]) => {
       const n = glowSprite(c, s, 0.32)
       n.material.fog = false
@@ -301,7 +301,7 @@ export class SpaceScene {
             float swirl=a*3.+t*(1.8/(0.25+x))+r*1.6;
             float n=noise(vec2(swirl,r*3.))*.6+noise(vec2(swirl*2.1,r*7.))*.4;
             float bands=.55+.45*sin(r*9.-t*2.+n*4.);
-            vec3 hot=vec3(1.,.98,.92), mint=vec3(.24,.86,.6), deep=vec3(.05,.25,.2);
+            vec3 hot=vec3(1.,.98,.95), mint=vec3(.62,.96,.82), deep=vec3(.22,.2,.45);
             vec3 col=mix(hot,mint,smoothstep(0.,.45,x)); col=mix(col,deep,smoothstep(.45,1.,x));
             float fade=pow(1.-x,1.15)*smoothstep(0.,.04,x);
             float alpha=clamp(fade*(.4+.7*n)*bands*(lensed>.5?.7:1.)*1.15,0.,1.);

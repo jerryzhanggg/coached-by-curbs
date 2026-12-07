@@ -147,7 +147,7 @@ function BurstFx({ burst }: { burst: Burst }) {
   )
 }
 
-const LINES = ['COACHED BY CURBS', 'SELF-COACHED', 'EST. 2026', 'TRUST THE WEEKLY AVERAGE', 'PROTEIN FIRST', 'STEPS EVERY DAY', 'NO EGO LIFTING']
+const LINES = ['ACRT', 'COACHED BY CURBS', 'SELF-COACHED', 'EST. 2026', 'TRUST THE WEEKLY AVERAGE', 'PROTEIN FIRST', 'STEPS EVERY DAY', 'NO EGO LIFTING']
 
 /** A thin strip of slowly scrolling text under the header. */
 export function Ticker() {
