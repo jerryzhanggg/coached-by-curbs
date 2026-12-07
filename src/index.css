@@ -420,3 +420,8 @@ textarea {
     animation: none;
   }
 }
+
+/* full viewport height so iOS can re-measure it (see healViewport in main.tsx) */
+#root {
+  min-height: 100dvh;
+}
