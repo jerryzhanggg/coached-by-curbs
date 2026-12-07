@@ -4,8 +4,10 @@
  * "space" (soft synth blips, whooshes, a black-hole rumble, a faint hum) on the solar-system Home.
  */
 
+import { hookLick, introSting, startTheme, stopTheme, themePlaying } from './theme'
+
 const KEY = 'curbs-sound'
-const HUM_KEY = 'curbs-hum'
+const HUM_KEY = 'curbs-theme'
 
 let ctx: AudioContext | null = null
 let master: GainNode | null = null
@@ -175,73 +177,32 @@ export const space = {
   },
 }
 
-/** The orb catch: a quick hype arpeggio. */
+/** The orb catch: a lick of the theme's cowbell hook with a sparkle. */
 export function orbCatch() {
-  ;[523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
-    tone('triangle', f, 0.13, 0.004, 0.22, i * 0.06)
-  })
+  hookLick()
   noise(0.1, 0.002, 0.25, 'highpass', 4000, 9000, 0.7, 0.2)
   tone('sine', 2093, 0.08, 0.005, 0.6, 0.26)
 }
 
-// ---- Background hum on Home ----
+// ---- Theme song on Home (replaces the old hum) ----
 
-let humNodes: { stop: () => void } | null = null
-let humWanted = false
+let themeWanted = false
 
-function startHum() {
+/** Shared engine for the theme module. */
+export function audio() {
   const c = ac()
-  if (!c || humNodes) return
-  const out = c.createGain()
-  out.gain.setValueAtTime(0.0001, c.currentTime)
-  out.gain.exponentialRampToValueAtTime(0.05, c.currentTime + 2.5)
-  const lp = c.createBiquadFilter()
-  lp.type = 'lowpass'
-  lp.frequency.value = 420
-  lp.connect(out).connect(master!)
-  const oscs = [55, 82.4, 110.3].map((f, i) => {
-    const o = c.createOscillator()
-    o.type = i === 0 ? 'sine' : 'triangle'
-    o.frequency.value = f
-    o.detune.value = (i - 1) * 6
-    const g = c.createGain()
-    g.gain.value = i === 0 ? 0.6 : 0.25
-    o.connect(g).connect(lp)
-    o.start()
-    return o
-  })
-  // slow breathing on the filter
-  const lfo = c.createOscillator()
-  const lfoGain = c.createGain()
-  lfo.frequency.value = 0.07
-  lfoGain.gain.value = 160
-  lfo.connect(lfoGain).connect(lp.frequency)
-  lfo.start()
-  humNodes = {
-    stop() {
-      const t = c.currentTime
-      out.gain.cancelScheduledValues(t)
-      out.gain.setTargetAtTime(0.0001, t, 0.4)
-      setTimeout(() => {
-        oscs.forEach((o) => o.stop())
-        lfo.stop()
-        out.disconnect()
-      }, 1800)
-    },
-  }
+  if (!c || !master || !noiseBuf) return null
+  return { c, master, noise: noiseBuf }
 }
 
 function syncHum() {
-  const should = humWanted && sound.enabled && sound.hum && document.visibilityState === 'visible'
-  if (should && !humNodes && ctx) startHum()
-  if (!should && humNodes) {
-    humNodes.stop()
-    humNodes = null
-  }
+  const should = themeWanted && sound.enabled && sound.hum && document.visibilityState === 'visible' && !!ctx
+  if (should && !themePlaying()) startTheme()
+  if (!should && themePlaying()) stopTheme()
 }
 
 export function wantHum(on: boolean) {
-  humWanted = on
+  themeWanted = on
   syncHum()
 }
 
@@ -263,7 +224,17 @@ export function installSoundEffects() {
       if (first) ac() // unlock audio on the very first tap
       const el = (e.target as Element | null)?.closest?.(TAPPABLE)
       if (el) (onHome() ? space : chrome).tick()
-      if (first) syncHum()
+      if (first) {
+        let played = false
+        try {
+          played = sessionStorage.getItem('curbs-sting') === '1'
+          sessionStorage.setItem('curbs-sting', '1')
+        } catch {
+          /* ignore */
+        }
+        if (!played && sound.enabled) introSting()
+        setTimeout(syncHum, played ? 0 : 1800)
+      }
     },
     { capture: true },
   )

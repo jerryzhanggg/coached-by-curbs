@@ -176,6 +176,11 @@ export class SpaceScene {
   private pitch = 0
   private drag: { id: number; x: number; y: number; moved: boolean } | null = null
   private justDragged = 0
+  private pulse = 0
+  private onBeat = (e: Event) => {
+    const d = (e as CustomEvent<{ delay: number }>).detail.delay
+    setTimeout(() => (this.pulse = 1), d * 1000)
+  }
   private pinch: Map<number, { x: number; y: number }> = new Map()
   private pinchD = 0
   private target = new THREE.Vector3()
@@ -227,6 +232,7 @@ export class SpaceScene {
     window.addEventListener('pointermove', this.onMove)
     opts.container.addEventListener('click', this.onClick)
     window.addEventListener('keydown', this.onKey)
+    window.addEventListener('curbs:beat', this.onBeat)
     opts.container.addEventListener('wheel', this.onWheel, { passive: false })
     opts.container.addEventListener('pointerdown', this.onPDown)
     window.addEventListener('pointerup', this.onPUp)
@@ -603,8 +609,10 @@ export class SpaceScene {
     const photon = this.ship.getObjectByName('photon')
     lensed?.lookAt(this.camera.position)
     photon?.lookAt(this.camera.position)
+    this.pulse *= Math.exp(-dt * 7)
+    this.ship.scale.setScalar(1.15 * (1 + this.pulse * 0.045))
     this.engineGlows.forEach((g) => {
-      const s = 16 * (1 + Math.sin(t * 1.3) * 0.06)
+      const s = 16 * (1 + Math.sin(t * 1.3) * 0.06 + this.pulse * 0.22)
       g.scale.set(s, s, 1)
     })
     {
@@ -711,6 +719,7 @@ export class SpaceScene {
     window.removeEventListener('pointermove', this.onMove)
     this.opts.container.removeEventListener('click', this.onClick)
     window.removeEventListener('keydown', this.onKey)
+    window.removeEventListener('curbs:beat', this.onBeat)
     this.opts.container.removeEventListener('wheel', this.onWheel)
     this.opts.container.removeEventListener('pointerdown', this.onPDown)
     window.removeEventListener('pointerup', this.onPUp)

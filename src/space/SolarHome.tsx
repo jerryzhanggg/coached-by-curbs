@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
-import { ArrowRight, AudioLines, Minus, Plus, RotateCcw, X } from 'lucide-react'
+import { ArrowRight, Music, Minus, Plus, RotateCcw, X } from 'lucide-react'
 import { onSoundChange, setHumEnabled, sound, space, wantHum } from '../lib/sound'
 import { SpaceScene, PLANETS } from './Scene'
 import type { BodyKey } from './Scene'
@@ -75,7 +75,7 @@ export default function SolarHome() {
     prevSel.current = sel
   }, [sel])
 
-  // faint background hum while Home is open
+  // the theme song loops while Home is open
   const [hum, setHum] = useState(sound.hum)
   useEffect(() => {
     wantHum(true)
@@ -149,8 +149,8 @@ export default function SolarHome() {
           <button type="button" aria-label="Zoom out" onClick={() => scene.current?.zoomBy(1.2)} className="pill grid h-9 w-9 place-items-center rounded-full text-dim hover:text-text">
             <Minus size={16} />
           </button>
-          <button type="button" aria-label={hum ? 'Turn off background hum' : 'Turn on background hum'} onClick={() => setHumEnabled(!hum)} className={`pill grid h-9 w-9 place-items-center rounded-full hover:text-text ${hum ? 'text-text' : 'text-dim/50'}`}>
-            <AudioLines size={15} />
+          <button type="button" aria-label={hum ? 'Turn off theme song' : 'Turn on theme song'} onClick={() => setHumEnabled(!hum)} className={`pill grid h-9 w-9 place-items-center rounded-full hover:text-text ${hum ? 'text-text' : 'text-dim/50'}`}>
+            <Music size={15} />
           </button>
           <button type="button" aria-label="Reset view" onClick={() => scene.current?.resetView()} className="pill grid h-9 w-9 place-items-center rounded-full text-dim hover:text-text">
             <RotateCcw size={15} />
