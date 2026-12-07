@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { motion } from 'framer-motion'
 import { Play, Plus, Star, TrendingUp } from 'lucide-react'
 import { must, supabase } from '../lib/supabase'
+import { chrome } from '../lib/sound'
+import { celebrate } from '../components/Flair'
 import type { Lift, LiftSet } from '../lib/supabase'
 import { isOwnVideo, todayISO } from '../lib/format'
 import { EditSheet, GlowButton, Loading, PageTitle, numOrNull, str, textOrNull, useData } from '../components/ui'
@@ -151,6 +153,13 @@ export default function Lifts() {
         onSave={async (v) => {
           if (!logging) return
           const set = { lift_id: logging.id, date: String(v.date), weight_lb: numOrNull(v.weight_lb), reps: numOrNull(v.reps) }
+          const best = Math.max(0, ...data.sets.filter((s) => s.lift_id === logging.id && s.weight_lb !== null).map((s) => Number(s.weight_lb)))
+          if (set.weight_lb !== null && best > 0 && set.weight_lb > best) {
+            setTimeout(() => {
+              chrome.win()
+              celebrate(`New PR · ${set.weight_lb} lb`, true)
+            }, 450)
+          }
           must(await supabase.from('lift_sets').insert(set))
           must(await supabase.from('lifts').update({ weight_lb: set.weight_lb, reps: set.reps }).eq('id', logging.id))
           reload()

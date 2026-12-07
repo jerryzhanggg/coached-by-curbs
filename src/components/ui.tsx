@@ -4,7 +4,8 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { X } from 'lucide-react'
 import type { Tone } from '../lib/weeks'
 import wordmark from '../assets/wordmark.png'
-import { RevealText } from './Flair'
+import { RevealText, celebrate } from './Flair'
+import { chrome } from '../lib/sound'
 import { buzz, replay } from './Fidgets'
 
 export function Logo({ className = 'h-9' }: { className?: string }) {
@@ -149,13 +150,18 @@ export function EditSheet({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
 
-  async function run(action: () => Promise<void>) {
+  async function run(action: () => Promise<void>, msg: string | null = 'Saved') {
     setBusy(true)
     setErr(null)
     try {
       await action()
+      if (msg) {
+        chrome.save()
+        celebrate(msg)
+      } else chrome.tick()
       onClose()
     } catch (e) {
+      chrome.error()
       setErr(e instanceof Error ? e.message : String(e))
     } finally {
       setBusy(false)
@@ -195,7 +201,7 @@ export function EditSheet({
               <div className="flex items-center justify-between gap-3 px-1 pt-2">
                 {onDelete ? (
                   confirming ? (
-                    <button type="button" disabled={busy} onClick={() => void run(onDelete)} className="rounded-full bg-bad/20 px-4 py-2.5 text-sm font-bold text-bad">
+                    <button type="button" disabled={busy} onClick={() => void run(onDelete, null)} className="rounded-full bg-bad/20 px-4 py-2.5 text-sm font-bold text-bad">
                       Tap again to delete
                     </button>
                   ) : (

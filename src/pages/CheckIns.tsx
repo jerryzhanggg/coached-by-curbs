@@ -1,3 +1,5 @@
+import { chrome } from '../lib/sound'
+import { celebrate } from '../components/Flair'
 import { useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Camera, ImagePlus, Trash2 } from 'lucide-react'
@@ -161,6 +163,8 @@ export default function CheckIns() {
             urls={urls}
             onClose={() => setSheetDate(null)}
             onSaved={() => {
+              chrome.win()
+              celebrate('Check-in saved', true)
               setSheetDate(null)
               reload()
             }}

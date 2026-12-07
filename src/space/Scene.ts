@@ -1,3 +1,4 @@
+import { space } from '../lib/sound'
 import * as THREE from 'three'
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js'
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
@@ -437,7 +438,9 @@ export class SpaceScene {
     this.mouse.x = e.clientX / window.innerWidth - 0.5
     this.mouse.y = e.clientY / window.innerHeight - 0.5
     if (e.pointerType === 'mouse' && e.target === this.renderer.domElement) {
-      this.hover = this.pick(e.clientX, e.clientY)
+      const h = this.pick(e.clientX, e.clientY)
+      if (h && h !== this.hover && !this.drag?.moved) space.planetHover()
+      this.hover = h
       this.renderer.domElement.style.cursor = this.hover ? 'pointer' : 'default'
     } else if (e.pointerType === 'mouse') this.hover = null
   }

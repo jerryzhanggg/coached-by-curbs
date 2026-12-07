@@ -84,13 +84,78 @@ textarea {
   }
 }
 .card {
-  background: linear-gradient(180deg, rgb(24 32 28 / 0.88), rgb(18 24 21 / 0.88));
+  /* a faint chrome sheen rides on top of the card color; it sweeps across on entry and on hover */
+  background:
+    linear-gradient(115deg, transparent 38%, rgb(255 255 255 / 0.075) 50%, transparent 62%),
+    linear-gradient(180deg, rgb(24 32 28 / 0.88), rgb(18 24 21 / 0.88));
+  background-size:
+    260% 100%,
+    100% 100%;
+  background-position:
+    130% 0,
+    0 0;
+  background-repeat: no-repeat;
   border: 1px solid var(--color-line);
   border-radius: 20px;
   backdrop-filter: blur(12px);
+  animation:
+    card-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both,
+    card-sheen 1.3s 0.15s ease-out both;
   transition:
     border-color 0.3s ease,
-    box-shadow 0.3s ease;
+    box-shadow 0.3s ease,
+    background-position 0.9s ease;
+}
+.card:nth-child(2) { animation-delay: 0.05s, 0.25s; }
+.card:nth-child(3) { animation-delay: 0.1s, 0.35s; }
+.card:nth-child(4) { animation-delay: 0.15s, 0.45s; }
+.card:nth-child(n + 5) { animation-delay: 0.2s, 0.55s; }
+.card:hover {
+  background-position:
+    -30% 0,
+    0 0;
+}
+@keyframes card-in {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+@keyframes card-sheen {
+  from {
+    background-position:
+      130% 0,
+      0 0;
+  }
+  to {
+    background-position:
+      -30% 0,
+      0 0;
+  }
+}
+
+/* buttons press in a little, like a real switch (base layer, so Tailwind classes still win) */
+@layer base {
+  button:not(:disabled),
+  a,
+  select {
+    transition-property: scale, color, background-color, border-color, box-shadow, opacity;
+    transition-duration: 0.15s;
+  }
+  button:not(:disabled):active,
+  a:active {
+    scale: 0.95;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    animation: none;
+  }
 }
 .chrome-fill {
   background: linear-gradient(180deg, #ffffff 0%, #d9dce0 45%, #a9aeb5 55%, #eef0f2 100%);
@@ -120,7 +185,8 @@ textarea {
     transition:
       transform 0.25s ease,
       border-color 0.3s ease,
-      box-shadow 0.3s ease;
+      box-shadow 0.3s ease,
+      background-position 0.9s ease;
   }
   .card:hover {
     transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(-3px);

@@ -5,8 +5,9 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { ChartLine, Dumbbell, House, LogOut, NotebookPen, Salad } from 'lucide-react'
 import { supabase } from './lib/supabase'
 import { Logo } from './components/ui'
-import { FloatingOrb, Ticker } from './components/Flair'
+import { Celebrations, FloatingOrb, Ticker } from './components/Flair'
 import { Fidgets } from './components/Fidgets'
+import { SoundToggle } from './components/SoundToggle'
 import Login from './pages/Login'
 import Home from './pages/Home'
 import Log from './pages/Log'
@@ -52,6 +53,8 @@ function Shell() {
     <>
       <FloatingOrb />
       <Fidgets />
+      <Celebrations />
+      <PageSweep path={location.pathname} />
       {/* Desktop: a sidebar instead of the phone tab bar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-line bg-ink/70 px-5 py-8 backdrop-blur-xl lg:flex">
         <NavLink to="/" aria-label="Home" className="mb-10 block">
@@ -70,6 +73,7 @@ function Shell() {
             </NavLink>
           ))}
         </nav>
+        <SoundToggle withLabel className="flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold text-dim hover:bg-white/5 hover:text-text" />
         <button type="button" onClick={() => void supabase.auth.signOut()} className="flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold text-dim hover:bg-white/5 hover:text-text">
           <LogOut size={18} /> Sign out
         </button>
@@ -84,6 +88,7 @@ function Shell() {
             </NavLink>
             <div className="flex items-center gap-1">
               <span className="hidden text-[10px] text-dim/60 sm:inline">v {__BUILD__}</span>
+              <SoundToggle className="rounded-full p-2 text-dim hover:text-text" />
               <button type="button" onClick={() => void supabase.auth.signOut()} className="rounded-full p-2 text-dim hover:text-text" aria-label="Sign out">
                 <LogOut size={18} />
               </button>
@@ -133,5 +138,21 @@ function Shell() {
         </div>
       </nav>
     </>
+  )
+}
+
+/** A chrome light streak that sweeps across the top of the screen on every page change. */
+function PageSweep({ path }: { path: string }) {
+  return (
+    <AnimatePresence>
+      <motion.div
+        key={path}
+        className="pointer-events-none fixed inset-x-0 top-0 z-[60] h-[2px] origin-left bg-gradient-to-r from-transparent via-white to-mint/80 shadow-[0_0_14px_rgb(255_255_255_/_0.8)]"
+        initial={{ scaleX: 0, opacity: 1 }}
+        animate={{ scaleX: 1, opacity: 0 }}
+        exit={{ opacity: 0 }}
+        transition={{ scaleX: { duration: 0.55, ease: 'easeOut' }, opacity: { duration: 0.35, delay: 0.45 } }}
+      />
+    </AnimatePresence>
   )
 }

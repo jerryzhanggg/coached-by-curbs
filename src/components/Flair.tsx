@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { motion } from 'framer-motion'
+import { AnimatePresence, motion } from 'framer-motion'
 import orb from '../assets/orb.png'
+import { orbCatch } from '../lib/sound'
 
 const rand = (min: number, max: number) => min + Math.random() * (max - min)
 
@@ -96,6 +97,7 @@ export function FloatingOrb() {
       /* private mode */
     }
     if (navigator.vibrate) navigator.vibrate([20, 30, 40])
+    orbCatch()
     const burst = { id: Date.now(), x: e.clientX, y: e.clientY, text: CATCH_LINES[Math.floor(Math.random() * CATCH_LINES.length)], count }
     setBursts((b) => [...b, burst])
     setTimeout(() => setBursts((b) => b.filter((x) => x.id !== burst.id)), 2200)
@@ -186,5 +188,60 @@ export function RevealText({ text, className = '' }: { text: string; className?:
         </motion.span>
       ))}
     </span>
+  )
+}
+
+/** Fire a save celebration from anywhere: chrome shards burst up and a toast slides in. */
+export function celebrate(text = 'Saved', big = false) {
+  window.dispatchEvent(new CustomEvent('curbs:celebrate', { detail: { text, big } }))
+}
+
+type Toast = { id: number; text: string; big: boolean }
+
+export function Celebrations() {
+  const [toasts, setToasts] = useState<Toast[]>([])
+  useEffect(() => {
+    const on = (e: Event) => {
+      const { text, big } = (e as CustomEvent<{ text: string; big: boolean }>).detail
+      const t = { id: Date.now() + Math.random(), text, big }
+      setToasts((list) => [...list.slice(-2), t])
+      setTimeout(() => setToasts((list) => list.filter((x) => x.id !== t.id)), big ? 2600 : 1800)
+    }
+    window.addEventListener('curbs:celebrate', on)
+    return () => window.removeEventListener('curbs:celebrate', on)
+  }, [])
+  return (
+    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+92px)] z-[70] flex flex-col items-center gap-2 lg:bottom-10 lg:left-64">
+      <AnimatePresence>
+        {toasts.map((t) => (
+          <motion.div
+            key={t.id}
+            className="relative"
+            initial={{ y: 24, opacity: 0, scale: 0.8 }}
+            animate={{ y: 0, opacity: 1, scale: 1 }}
+            exit={{ y: -14, opacity: 0, scale: 0.92 }}
+            transition={{ type: 'spring', damping: 16, stiffness: 320 }}
+          >
+            {Array.from({ length: t.big ? 22 : 12 }, (_, i) => {
+              const a = (i / (t.big ? 22 : 12)) * Math.PI * 2 + Math.random() * 0.4
+              const d = (t.big ? 110 : 70) + Math.random() * 40
+              return (
+                <motion.span
+                  key={i}
+                  className={`absolute left-1/2 top-1/2 h-2 w-1 rounded-sm ${i % 4 === 0 ? 'bg-mint' : 'bg-gradient-to-b from-white to-zinc-400'}`}
+                  initial={{ x: 0, y: 0, opacity: 1, rotate: 0 }}
+                  animate={{ x: Math.cos(a) * d, y: Math.sin(a) * d - 20, opacity: 0, rotate: 360 * (Math.random() > 0.5 ? 1 : -1) }}
+                  transition={{ duration: 0.9, ease: 'easeOut' }}
+                />
+              )
+            })}
+            <div className="chrome-fill glow-btn flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold text-chrome-ink shadow-[0_10px_40px_-10px_rgb(255_255_255_/_0.6)]">
+              <span className="grid h-5 w-5 place-items-center rounded-full bg-ink text-[11px] text-mint">✓</span>
+              {t.text}
+            </div>
+          </motion.div>
+        ))}
+      </AnimatePresence>
+    </div>
   )
 }
