@@ -6,7 +6,11 @@ import { motion } from 'framer-motion'
 import { Sparkles } from 'lucide-react'
 import { must, supabase } from '../lib/supabase'
 import type { LogRow, SplitDay, Target } from '../lib/supabase'
-import { buildWeeks, coachNote, toneOf } from '../lib/weeks'
+import { buildWeeks, toneOf } from '../lib/weeks'
+import { smartCoach } from '../lib/coach'
+import type { Advice, CoachChange, CoachChangeRow } from '../lib/coach'
+import { chrome } from '../lib/sound'
+import { celebrate } from '../components/Flair'
 import { fmt, fmtInt, fmtSigned, msToCheckIn, niceDate, todayISO, todayName } from '../lib/format'
 import { GlowButton, Loading, Pill, useData } from '../components/ui'
 import { TrendChart } from '../components/TrendChart'
@@ -35,12 +39,74 @@ function CountUp({ value }: { value: number }) {
 }
 
 async function load() {
-  const [logs, split, targets] = await Promise.all([
+  const [logs, split, targets, changes] = await Promise.all([
     supabase.from('daily_log').select('*').order('date'),
     supabase.from('training_split').select('*'),
     supabase.from('targets').select('*'),
+    supabase.from('coach_changes').select('*').order('created_at', { ascending: false }).limit(10),
   ])
-  return { logs: must<LogRow[]>(logs), split: must<SplitDay[]>(split), targets: must<Target[]>(targets) }
+  return { logs: must<LogRow[]>(logs), split: must<SplitDay[]>(split), targets: must<Target[]>(targets), changes: must<CoachChangeRow[]>(changes) }
+}
+
+/** Apply the coach's suggestion to your targets, and keep a record so it can be undone. */
+async function applyAdvice(targets: Target[], action: NonNullable<Advice['action']>) {
+  const changes: CoachChange[] = action.deltas.map(({ day_type, carbs }) => {
+    const t = targets.find((x) => x.day_type === day_type)
+    const cb = Number(t?.carbs_g ?? 0)
+    const kb = Number(t?.kcal ?? 0)
+    return { day_type, carbs_before: cb, carbs_after: Math.max(0, cb + carbs), kcal_before: kb, kcal_after: Math.max(0, kb + carbs * 4) }
+  })
+  for (const c of changes) must(await supabase.from('targets').update({ carbs_g: c.carbs_after, kcal: c.kcal_after }).eq('day_type', c.day_type))
+  must(await supabase.from('coach_changes').insert({ summary: action.summary, changes }))
+}
+
+async function undoChange(row: CoachChangeRow) {
+  for (const c of row.changes) must(await supabase.from('targets').update({ carbs_g: c.carbs_before, kcal: c.kcal_before }).eq('day_type', c.day_type))
+  must(await supabase.from('coach_changes').update({ undone: true }).eq('id', row.id))
+}
+
+function CoachCard({ advice, targets, onChanged }: { advice: Advice; targets: Target[]; onChanged: () => void }) {
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+  const run = async (fn: () => Promise<void>, msg: string) => {
+    setBusy(true)
+    setErr(null)
+    try {
+      await fn()
+      chrome.save()
+      celebrate(msg)
+      onChanged()
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Something went wrong')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <section className="card p-5">
+      <div className="mb-2 flex items-center gap-2 text-chrome">
+        <Sparkles size={16} />
+        <p className="text-xs font-bold uppercase tracking-widest">Coach’s note</p>
+        <span className="ml-auto">
+          <Pill tone={advice.tone}>{advice.tone === 'good' ? 'On track' : advice.tone === 'bad' ? 'Adjust' : advice.tone === 'warn' ? 'Watch' : 'Info'}</Pill>
+        </span>
+      </div>
+      <p className="font-semibold">{advice.title}</p>
+      <p className="mt-1 text-sm leading-relaxed text-dim">{advice.body}</p>
+      {advice.action && (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <GlowButton onClick={() => void run(() => applyAdvice(targets, advice.action!), 'Targets updated')}>{busy ? 'Applying…' : `Apply: ${advice.action.label}`}</GlowButton>
+          <span className="text-xs text-dim">Updates your Targets; you can undo it.</span>
+        </div>
+      )}
+      {advice.recent && (
+        <button type="button" disabled={busy} onClick={() => void run(() => undoChange(advice.recent!), 'Change undone')} className="mt-3 text-sm font-semibold text-dim underline-offset-4 hover:text-text hover:underline">
+          Undo this change
+        </button>
+      )}
+      {err && <p className="mt-2 text-sm text-bad">{err}</p>}
+    </section>
+  )
 }
 
 function Countdown() {
@@ -76,14 +142,14 @@ function Countdown() {
 }
 
 export default function HomeCards({ compact = false }: { compact?: boolean }) {
-  const { data, error } = useData(load)
+  const { data, error, reload } = useData(load)
   const navigate = useNavigate()
   if (!data) return <Loading error={error} />
   const weeks = buildWeeks(data.logs)
   const complete = weeks.filter((w) => w.complete)
   const latest = complete.at(-1) ?? null
   const current = weeks.at(-1)?.complete === false ? weeks.at(-1)! : null
-  const note = coachNote(latest, current)
+  const advice = smartCoach(weeks, data.targets, data.changes)
   const today = data.split.find((d) => d.day === todayName())
   const target = data.targets.find((t) => t.day_type === today?.carb_day)
   const loggedToday = data.logs.some((l) => l.date === todayISO() && l.weight_lb !== null)
@@ -120,14 +186,7 @@ export default function HomeCards({ compact = false }: { compact?: boolean }) {
         </div>
       </motion.section>
 
-      <section className="card p-5">
-        <div className="mb-2 flex items-center gap-2 text-chrome">
-          <Sparkles size={16} />
-          <p className="text-xs font-bold uppercase tracking-widest">Coach’s note</p>
-        </div>
-        <p className="font-semibold">{note.title}</p>
-        <p className="mt-1 text-sm leading-relaxed text-dim">{note.body}</p>
-      </section>
+      <CoachCard advice={advice} targets={data.targets} onChanged={reload} />
 
       <section className="card p-5">
         <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-dim">Weekly check-in in</p>
