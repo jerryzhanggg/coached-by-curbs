@@ -1,130 +1,194 @@
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import orb from '../assets/orb.png'
-import { Orb3D } from './Orb3D'
 import { orbCatch } from '../lib/sound'
 
 const rand = (min: number, max: number) => min + Math.random() * (max - min)
 
-const CATCH_LINES = ['LOCKED IN', '+1 AURA', 'PR INCOMING', 'NO DAYS OFF', 'DIVINE GAINS', 'ORB SECURED', 'CUT SZN', 'TOO SMOOTH']
+const CATCH_LINES = ['LOCKED IN', '+1 AURA', 'PR INCOMING', 'NO DAYS OFF', 'DIVINE GAINS', 'STAR CAUGHT', 'CUT SZN', 'TOO SMOOTH']
 
-type Flight = { ys: number[]; scale: number; duration: number; phase: number }
 type Burst = { id: number; x: number; y: number; text: string; count: number }
 
-function makeFlight(): Flight {
-  const h = window.innerHeight
-  const top = 30
-  const low = h * 0.6
-  const ys = [rand(top, h * 0.3)]
-  for (let i = 0; i < 6; i++) {
-    const prev = ys[ys.length - 1]
-    // Mostly small wobbles, sometimes a big dip or climb
-    const jump = Math.random() < 0.35 ? rand(-h * 0.25, h * 0.3) : rand(-50, 50)
-    ys.push(Math.min(low, Math.max(top, prev + jump)))
-  }
-  return { ys, scale: rand(0.8, 1.2), duration: rand(7000, 12000), phase: rand(0, Math.PI * 2) }
-}
+/** One shooting-star pass: a straight dive across the sky that speeds up, then burns out. */
+type Pass = { x0: number; y0: number; dx: number; dy: number; len: number; dur: number; start: number }
+type Spark = { x: number; y: number; vx: number; vy: number; born: number; life: number; size: number }
 
-/** Smoothly passes through each height in turn (cosine easing between them). */
-function heightAt(ys: number[], p: number) {
-  const seg = p * (ys.length - 1)
-  const i = Math.min(Math.floor(seg), ys.length - 2)
-  const t = seg - i
-  const s = (1 - Math.cos(t * Math.PI)) / 2
-  return ys[i] + (ys[i + 1] - ys[i]) * s
+function makePass(w: number, h: number, now: number): Pass {
+  const ang = rand(0.14, 0.4) // heading left and a little down
+  return { x0: rand(w * 0.7, w * 1.05), y0: rand(h * 0.03, h * 0.32), dx: -Math.cos(ang), dy: Math.sin(ang), len: Math.hypot(w, h) * rand(0.75, 0.95), dur: rand(2500, 3500), start: now }
 }
 
 /**
- * A chrome orb that streaks across the page every so often on a wobbly, random path.
- * Catch it (click or tap) and it bursts into chrome shards with a hype line.
+ * The shooting star. It flies through the space background (behind the content), drawn on a
+ * 2D canvas with the same white-mint light as the app's stars. Tap empty space where it is to catch it.
  */
 export function FloatingOrb() {
-  const ref = useRef<HTMLButtonElement>(null)
+  const canvas = useRef<HTMLCanvasElement>(null)
   const [bursts, setBursts] = useState<Burst[]>([])
-  const caught = useRef(false)
-  const [flying, setFlying] = useState(false)
-  const [launched, setLaunched] = useState(false)
+  const head = useRef<{ x: number; y: number; on: boolean }>({ x: 0, y: 0, on: false })
+  const catchAt = useRef<((x: number, y: number) => void) | null>(null)
 
   useEffect(() => {
+    const c = canvas.current
+    if (!c) return
+    const ctx = c.getContext('2d')
+    if (!ctx) return
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    let w = 0
+    let h = 0
+    let dpr = 1
+    const resize = () => {
+      dpr = Math.min(window.devicePixelRatio || 1, 2)
+      w = window.innerWidth
+      h = window.innerHeight
+      c.width = w * dpr
+      c.height = h * dpr
+      c.style.width = `${w}px`
+      c.style.height = `${h}px`
+    }
+    resize()
+    window.addEventListener('resize', resize)
+
+    let pass: Pass | null = null
+    let nextAt = performance.now() + 3500
+    let sparks: Spark[] = []
+    let lastSpark = 0
     let raf = 0
-    let timer = 0
-    let flight: Flight
-    let start = 0
-    const el = ref.current
-    if (!el) return
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-    const launch = () => {
-      flight = makeFlight()
-      start = performance.now()
-      caught.current = false
-      setFlying(true)
-      setLaunched(true)
-      el.style.opacity = '1'
-      el.style.pointerEvents = 'auto'
-      raf = requestAnimationFrame(tick)
-    }
-    const land = () => {
-      setFlying(false)
-      el.style.opacity = '0'
-      el.style.pointerEvents = 'none'
-      timer = window.setTimeout(launch, rand(12000, 28000))
-    }
-    const tick = (now: number) => {
-      const p = (now - start) / flight.duration
-      if (p >= 1 || caught.current) {
-        land()
-        return
+    const frame = (now: number) => {
+      raf = requestAnimationFrame(frame)
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+      ctx.clearRect(0, 0, w, h)
+      if (!pass && now >= nextAt && document.visibilityState === 'visible') pass = makePass(w, h, now)
+      if (!pass && !sparks.length) return
+      ctx.globalCompositeOperation = 'lighter'
+
+      if (pass) {
+        const p = Math.min(1, (now - pass.start) / pass.dur)
+        const e = Math.pow(p, 1.55) // speeds up as it falls
+        const speed = 1.55 * Math.pow(Math.max(p, 0.02), 0.55)
+        const hx = pass.x0 + pass.dx * pass.len * e
+        const hy = pass.y0 + pass.dy * pass.len * e
+        const fade = Math.min(1, p / 0.12) * Math.min(1, (1 - p) / 0.2)
+        head.current = { x: hx, y: hy, on: fade > 0.25 }
+        const tailLen = (70 + 260 * speed) * (0.4 + 0.6 * fade)
+        const tx = hx - pass.dx * tailLen
+        const ty = hy - pass.dy * tailLen
+        const nx = -pass.dy
+        const ny = pass.dx
+        const hw = 2.6
+
+        // tapered tail: white at the head, mint fading out at the far end
+        const g = ctx.createLinearGradient(hx, hy, tx, ty)
+        g.addColorStop(0, `rgba(255,255,255,${0.9 * fade})`)
+        g.addColorStop(0.25, `rgba(205,250,232,${0.55 * fade})`)
+        g.addColorStop(1, 'rgba(159,245,208,0)')
+        ctx.fillStyle = g
+        ctx.beginPath()
+        ctx.moveTo(hx + nx * hw, hy + ny * hw)
+        ctx.lineTo(tx, ty)
+        ctx.lineTo(hx - nx * hw, hy - ny * hw)
+        ctx.closePath()
+        ctx.fill()
+        // soft outer glow along the tail
+        const g2 = ctx.createLinearGradient(hx, hy, tx, ty)
+        g2.addColorStop(0, `rgba(159,245,208,${0.22 * fade})`)
+        g2.addColorStop(1, 'rgba(159,245,208,0)')
+        ctx.fillStyle = g2
+        ctx.beginPath()
+        ctx.moveTo(hx + nx * 9, hy + ny * 9)
+        ctx.lineTo(hx - pass.dx * tailLen * 0.7, hy - pass.dy * tailLen * 0.7)
+        ctx.lineTo(hx - nx * 9, hy - ny * 9)
+        ctx.closePath()
+        ctx.fill()
+        // the head
+        const r = 16 + 6 * speed
+        const hg = ctx.createRadialGradient(hx, hy, 0, hx, hy, r)
+        hg.addColorStop(0, `rgba(255,255,255,${fade})`)
+        hg.addColorStop(0.18, `rgba(235,255,248,${0.85 * fade})`)
+        hg.addColorStop(0.45, `rgba(159,245,208,${0.28 * fade})`)
+        hg.addColorStop(1, 'rgba(159,245,208,0)')
+        ctx.fillStyle = hg
+        ctx.beginPath()
+        ctx.arc(hx, hy, r, 0, Math.PI * 2)
+        ctx.fill()
+
+        // sparks peel off the head
+        if (now - lastSpark > 90 && fade > 0.3) {
+          lastSpark = now
+          sparks.push({ x: hx, y: hy, vx: -pass.dx * rand(20, 70) + nx * rand(-25, 25), vy: -pass.dy * rand(20, 70) + ny * rand(-25, 25), born: now, life: rand(600, 900), size: rand(0.8, 1.6) })
+        }
+        if (p >= 1) {
+          pass = null
+          head.current.on = false
+          nextAt = now + rand(15000, 30000)
+        }
       }
-      const w = window.innerWidth
-      const x = w * 1.05 - (w * 1.05 + 260) * p
-      const y = heightAt(flight.ys, p) + Math.sin(p * 18 + flight.phase) * 9
-      const tilt = Math.sin(p * 9 + flight.phase) * 6
-      el.style.transform = `translate(${x}px, ${y}px) rotate(${tilt}deg) scale(${flight.scale})`
-      raf = requestAnimationFrame(tick)
-    }
 
-    el.style.opacity = '0'
-    if (!reduce) timer = window.setTimeout(launch, 2500)
+      sparks = sparks.filter((sp) => now - sp.born < sp.life)
+      for (const sp of sparks) {
+        const a = (now - sp.born) / 1000
+        const o = 1 - (now - sp.born) / sp.life
+        ctx.fillStyle = `rgba(215,255,238,${o})`
+        ctx.beginPath()
+        ctx.arc(sp.x + sp.vx * a, sp.y + sp.vy * a + 40 * a * a, sp.size, 0, Math.PI * 2)
+        ctx.fill()
+      }
+      ctx.globalCompositeOperation = 'source-over'
+    }
+    raf = requestAnimationFrame(frame)
+
+    // caught: burst into sparks and end this pass
+    catchAt.current = (x, y) => {
+      for (let i = 0; i < 46; i++) {
+        const a = rand(0, Math.PI * 2)
+        const v = rand(60, 260)
+        sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, born: performance.now(), life: rand(500, 1100), size: rand(1, 2.4) })
+      }
+      pass = null
+      head.current.on = false
+      nextAt = performance.now() + rand(15000, 30000)
+    }
     return () => {
       cancelAnimationFrame(raf)
-      clearTimeout(timer)
+      window.removeEventListener('resize', resize)
     }
   }, [])
 
-  function onCatch(e: React.MouseEvent) {
-    if (caught.current) return
-    caught.current = true
-    let count = 1
-    try {
-      count = Number(localStorage.getItem('orbs-caught') ?? '0') + 1
-      localStorage.setItem('orbs-caught', String(count))
-    } catch {
-      /* private mode */
+  // tap empty space where the star is (buttons and fields keep working as normal)
+  useEffect(() => {
+    const onDown = (e: PointerEvent) => {
+      const hd = head.current
+      if (!hd.on) return
+      const target = e.target as Element | null
+      if (target?.closest?.('button, a, input, select, textarea, label, [role="button"]')) return
+      if (Math.hypot(e.clientX - hd.x, e.clientY - hd.y) > 56) return
+      catchAt.current?.(hd.x, hd.y)
+      let count = 1
+      try {
+        count = Number(localStorage.getItem('orbs-caught') ?? '0') + 1
+        localStorage.setItem('orbs-caught', String(count))
+      } catch {
+        /* private mode */
+      }
+      if (navigator.vibrate) navigator.vibrate([20, 30, 40])
+      orbCatch()
+      const burst = { id: Date.now(), x: hd.x, y: hd.y, text: CATCH_LINES[Math.floor(Math.random() * CATCH_LINES.length)], count }
+      setBursts((b) => [...b, burst])
+      setTimeout(() => setBursts((b) => b.filter((x) => x.id !== burst.id)), 2200)
     }
-    if (navigator.vibrate) navigator.vibrate([20, 30, 40])
-    orbCatch()
-    const burst = { id: Date.now(), x: e.clientX, y: e.clientY, text: CATCH_LINES[Math.floor(Math.random() * CATCH_LINES.length)], count }
-    setBursts((b) => [...b, burst])
-    setTimeout(() => setBursts((b) => b.filter((x) => x.id !== burst.id)), 2200)
-  }
+    document.addEventListener('pointerdown', onDown, { capture: true })
+    return () => document.removeEventListener('pointerdown', onDown, { capture: true })
+  }, [])
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-40 overflow-hidden">
-      <button
-        ref={ref}
-        type="button"
-        aria-label="Catch the orb"
-        onClick={onCatch}
-        className="absolute left-0 top-0 cursor-pointer p-3 opacity-0 transition-opacity duration-300"
-        style={{ willChange: 'transform' }}
-      >
-        {launched ? <Orb3D active={flying} /> : <img src={orb} alt="" draggable={false} className="h-12 w-auto select-none" />}
-      </button>
-      {bursts.map((b) => (
-        <BurstFx key={b.id} burst={b} />
-      ))}
-    </div>
+    <>
+      <canvas ref={canvas} aria-hidden="true" className="pointer-events-none fixed inset-0 z-[5]" />
+      <div className="pointer-events-none fixed inset-0 z-40 overflow-hidden">
+        {bursts.map((b) => (
+          <BurstFx key={b.id} burst={b} />
+        ))}
+      </div>
+    </>
   )
 }
 
