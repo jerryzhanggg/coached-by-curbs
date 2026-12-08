@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Camera } from 'lucide-react'
+import { Camera, Moon } from 'lucide-react'
 import { must, supabase } from '../lib/supabase'
 import type { LogRow } from '../lib/supabase'
 import { fmt, fmtInt, niceDate, todayISO } from '../lib/format'
@@ -29,6 +29,11 @@ function sleepHours(bed: string | boolean | undefined, wake: string | boolean | 
   return Math.round((d / 60) * 10) / 10
 }
 
+const clock = (t: string) => {
+  const [h, m] = t.split(':').map(Number)
+  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`
+}
+
 const toValues = (r: Partial<LogRow>): Values => ({
   date: r.date ?? todayISO(),
   weight_lb: str(r.weight_lb),
@@ -53,23 +58,66 @@ const toRow = (v: Values) => ({
   note: textOrNull(v.note),
 })
 
+const SLEEP_FIELDS: Field[] = [
+  { key: 'bed_time', label: 'Fell asleep', type: 'time' },
+  { key: 'wake_time', label: 'Woke up (fill in tomorrow morning)', type: 'time' },
+]
+
+/** Which day tonight's sleep counts toward: the morning you wake up (after midnight, that's today). */
+function sleepDate() {
+  const hour = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', hourCycle: 'h23' }).format(new Date()))
+  if (hour < 5) return todayISO()
+  const d = new Date(`${todayISO()}T12:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + 1)
+  return d.toISOString().slice(0, 10)
+}
+
 export default function Log() {
   const { data, error, reload } = useData(async () => must<LogRow[]>(await supabase.from('daily_log').select('*').order('date', { ascending: false })))
   const [editing, setEditing] = useState<Partial<LogRow> | null>(null)
+  const [sleepOnly, setSleepOnly] = useState(false)
   if (!data) return <Loading error={error} />
   const today = data.find((r) => r.date === todayISO())
+  const openSleep = () => {
+    const d = sleepDate()
+    setSleepOnly(true)
+    setEditing(data.find((r) => r.date === d) ?? { date: d })
+  }
 
   return (
     <div>
-      <PageTitle right={<GlowButton onClick={() => setEditing(today ?? { date: todayISO() })}>{today ? 'Edit today' : '+ Today'}</GlowButton>}>Daily log</PageTitle>
+      <PageTitle
+        right={
+          <div className="flex gap-2">
+            <button type="button" onClick={openSleep} aria-label="Log tonight's sleep" className="pill inline-flex h-10 items-center gap-1.5 rounded-full border border-line px-3 text-sm font-semibold text-dim hover:text-text">
+              <Moon size={16} /> <span className="hidden sm:inline">Tonight’s</span> sleep
+            </button>
+            <GlowButton
+              onClick={() => {
+                setSleepOnly(false)
+                setEditing(today ?? { date: todayISO() })
+              }}
+            >
+              {today ? 'Edit today' : '+ Today'}
+            </GlowButton>
+          </div>
+        }
+      >
+        Daily log
+      </PageTitle>
       <ul className="space-y-2 lg:grid lg:grid-cols-2 lg:gap-2 lg:space-y-0">
         {data.map((r) => (
           <li key={r.id}>
-            <button type="button" onClick={() => setEditing(r)} className={`card flex w-full items-center justify-between gap-3 px-4 py-3 text-left ${r.date === todayISO() ? 'card-hot' : ''}`}>
+            <button
+              type="button"
+              onClick={() => {
+                setSleepOnly(false)
+                setEditing(r)
+              }} className={`card flex w-full items-center justify-between gap-3 px-4 py-3 text-left ${r.date === todayISO() ? 'card-hot' : ''}`}>
               <div>
                 <p className="font-semibold">{niceDate(r.date, true)}</p>
                 <p className="text-xs text-dim">
-                  {[r.steps !== null && `${fmtInt(r.steps)} steps`, r.sleep_h !== null && `${fmt(r.sleep_h)} h sleep`, r.waist_in !== null && `${fmt(r.waist_in, 2)} in waist`, r.note].filter(Boolean).join(' · ') || 'Weight only'}
+                  {[r.steps !== null && `${fmtInt(r.steps)} steps`, r.sleep_h !== null ? `${fmt(r.sleep_h)} h sleep` : r.bed_time && `asleep ${clock(r.bed_time)}`, r.waist_in !== null && `${fmt(r.waist_in, 2)} in waist`, r.note].filter(Boolean).join(' · ') || 'Weight only'}
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -82,11 +130,19 @@ export default function Log() {
       </ul>
       <EditSheet
         open={editing !== null}
-        title={editing?.id ? `Edit ${niceDate(editing.date ?? todayISO())}` : 'New entry'}
-        fields={FIELDS}
+        title={sleepOnly ? `Sleep · night before ${niceDate(editing?.date ?? todayISO())}` : editing?.id ? `Edit ${niceDate(editing.date ?? todayISO())}` : 'New entry'}
+        fields={sleepOnly ? SLEEP_FIELDS : FIELDS}
         initial={toValues(editing ?? {})}
         onClose={() => setEditing(null)}
         onSave={async (v) => {
+          if (sleepOnly) {
+            // only touch the sleep columns, so tomorrow's weight and steps stay as they are
+            const bed = typeof v.bed_time === 'string' && v.bed_time ? v.bed_time : null
+            const wake = typeof v.wake_time === 'string' && v.wake_time ? v.wake_time : null
+            must(await supabase.from('daily_log').upsert({ date: editing?.date ?? sleepDate(), bed_time: bed, wake_time: wake, sleep_h: sleepHours(bed ?? undefined, wake ?? undefined) }, { onConflict: 'date' }))
+            reload()
+            return
+          }
           const row = toRow(v)
           if (editing?.id) must(await supabase.from('daily_log').update(row).eq('id', editing.id))
           else must(await supabase.from('daily_log').upsert(row, { onConflict: 'date' }))
