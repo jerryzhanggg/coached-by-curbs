@@ -302,9 +302,8 @@ function DayTimeline({ groups, dayType, split }: { groups: { name: string; items
     ...at('~6:55 AM', meal(0)),
     ...at('12:00 PM', meal(1)),
     ...(weekday === 'Wednesday' ? [{ time: '12:00 PM', title: 'Model UN', kind: 'club' as const }] : []),
-    ...(weekday === 'Tuesday' ? [{ time: 'After office hours', title: 'Ethics Club', detail: 'Townsend 311', kind: 'club' as const }] : []),
     ...(rest
-      ? [...at('~3:30 PM', meal(2)), { time: '~5:30 PM', title: '40 min PM cardio', kind: 'lift' as const }, ...at('~6:30 PM', meal(3)), ...at('~9:45 PM', meal(4))]
+      ? [...at('~3:30 PM', meal(2)), ...at('~6:30 PM', meal(3)), ...at('~9:45 PM', meal(4))]
       : [...at('After class', meal(2)), { time: 'Until 5:30 PM', title: 'Athletics', kind: 'routine' as const }, { time: '5:50 PM', title: lift, detail: 'about an hour', kind: 'lift' as const }, ...at('~7:00 PM', meal(3)), ...at('~9:45 PM', meal(4))]),
     { time: '8:00 PM', title: 'Study hall', detail: 'until 9:30, or until work is done', kind: 'routine' },
     { time: '10:45 PM', title: 'Lights out', detail: 'by 11:30 at the latest', kind: 'routine' },
