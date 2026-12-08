@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { ChartLine, Dumbbell, House, LogOut, NotebookPen, Salad } from 'lucide-react'
 import { supabase } from './lib/supabase'
 import { Logo } from './components/ui'
-import { Celebrations, FloatingOrb, Ticker } from './components/Flair'
+import { Celebrations, FloatingOrb } from './components/Flair'
 import { Fidgets } from './components/Fidgets'
 import { SoundToggle, ThemeToggle } from './components/SoundToggle'
 import Login from './pages/Login'
@@ -95,9 +95,6 @@ function Shell() {
                 <LogOut size={18} />
               </button>
             </div>
-          </div>
-          <div className="hidden lg:block">
-            <Ticker />
           </div>
         </header>
         <main className="mx-auto w-full max-w-lg flex-1 px-4 pb-32 pt-4 lg:max-w-5xl lg:px-10 lg:pb-12 lg:pt-8">
