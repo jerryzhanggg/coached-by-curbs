@@ -12,7 +12,7 @@ import { EditSheet, GlowButton, Loading, PageTitle, numOrNull, str, textOrNull, 
 import type { Field } from '../components/ui'
 import { Sparkline } from '../components/TrendChart'
 
-const CHIPS = ['All', 'Push', 'Pull', 'SAL', 'Sat'] as const
+const CHIPS = ['All', 'Push', 'Pull', 'SAL'] as const
 
 const LIFT_FIELDS: Field[] = [
   { key: 'exercise', label: 'Exercise', type: 'text' },
