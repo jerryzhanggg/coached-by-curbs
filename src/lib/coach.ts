@@ -4,7 +4,8 @@ import { MIN_WEIGH_INS } from './weeks'
 
 /** Cut targets: lose 0.5–1% of body weight per week. */
 export const CUT = { fast: -0.01, good: -0.005, slow: -0.0025 }
-export const STEP_GOAL = 15000
+/** From the plan sheet: 12,000 steps a day, every day. */
+export const STEP_GOAL = 12000
 
 export type CoachChange = { day_type: DayType; carbs_before: number; carbs_after: number; kcal_before: number; kcal_after: number }
 export type CoachChangeRow = { id: number; created_at: string; summary: string; changes: CoachChange[]; undone: boolean }
@@ -17,6 +18,8 @@ export type Advice = {
   action?: { label: string; summary: string; deltas: { day_type: DayType; carbs: number }[] }
   /** the most recent applied change, shown with an Undo while it settles */
   recent?: CoachChangeRow
+  /** set when last week is marked as a diet break (so it can be unmarked) */
+  breakWeek?: string
 }
 
 const pct = (v: number) => `${v > 0 ? '+' : ''}${(v * 100).toFixed(2)}%`
@@ -26,7 +29,7 @@ const lb = (v: number) => `${v > 0 ? '+' : ''}${v.toFixed(1)} lb`
  * The smart coach for a cut. Reads your weekly-average trend against a 0.5–1%/week loss,
  * checks steps and sleep before touching food, and suggests a specific carb change.
  */
-export function smartCoach(weeks: Week[], targets: Target[], history: CoachChangeRow[]): Advice {
+export function smartCoach(weeks: Week[], targets: Target[], history: CoachChangeRow[], breaks: string[] = []): Advice {
   const complete = weeks.filter((w) => w.complete && w.avg !== null)
   const current = weeks.at(-1)?.complete === false ? weeks.at(-1)! : null
   const missing = current ? ` This week has ${current.weighIns} of ${MIN_WEIGH_INS} weigh-ins so far.` : ''
@@ -39,11 +42,26 @@ export function smartCoach(weeks: Week[], targets: Target[], history: CoachChang
   }
 
   const last = rated.at(-1)!
-  const prev = rated.at(-2)
+  const isBreak = (w?: Week) => !!w && breaks.includes(w.start)
+  const afterBreak = isBreak(complete.at(-2))
+  // ignore break weeks when looking back for a second slow week
+  const prev = rated.slice(0, -1).filter((w) => !isBreak(w)).at(-1)
   const r = last.changePct as number
   const steps = last.steps
   const sleep = last.sleep
   const trend = `Weekly average ${(last.avg as number).toFixed(1)} lb (${lb(last.change as number)}, ${pct(r)}). Your cut target is −0.5% to −1% a week.`
+
+  // diet breaks: no changes during one, and the week after is mostly water coming back
+  if (isBreak(last)) {
+    return { title: 'Diet break week', body: `Last week was a planned diet break, so the scale isn't judged. Back to the plan, and the coach will read the trend again in two weeks.${missing}`, tone: 'quiet', breakWeek: last.start }
+  }
+  if (afterBreak) {
+    return {
+      title: 'Post-break water: judge next week',
+      body: `Weekly average ${(last.avg as number).toFixed(1)} lb (${lb(last.change as number)}). The week after a diet break usually holds extra water and glycogen, so this isn't real fat gain. Keep the plan exactly as is and judge next week.${missing}`,
+      tone: 'quiet',
+    }
+  }
 
   // give an applied change a week before judging it
   if (recent && daysSince < 7) {

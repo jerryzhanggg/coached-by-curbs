@@ -39,13 +39,14 @@ function CountUp({ value }: { value: number }) {
 }
 
 async function load() {
-  const [logs, split, targets, changes] = await Promise.all([
+  const [logs, split, targets, changes, breaks] = await Promise.all([
     supabase.from('daily_log').select('*').order('date'),
     supabase.from('training_split').select('*'),
     supabase.from('targets').select('*'),
     supabase.from('coach_changes').select('*').order('created_at', { ascending: false }).limit(10),
+    supabase.from('diet_breaks').select('week_start'),
   ])
-  return { logs: must<LogRow[]>(logs), split: must<SplitDay[]>(split), targets: must<Target[]>(targets), changes: must<CoachChangeRow[]>(changes) }
+  return { logs: must<LogRow[]>(logs), split: must<SplitDay[]>(split), targets: must<Target[]>(targets), changes: must<CoachChangeRow[]>(changes), breaks: must<{ week_start: string }[]>(breaks).map((b) => b.week_start) }
 }
 
 /** Apply the coach's suggestion to your targets, and keep a record so it can be undone. */
@@ -65,7 +66,7 @@ async function undoChange(row: CoachChangeRow) {
   must(await supabase.from('coach_changes').update({ undone: true }).eq('id', row.id))
 }
 
-function CoachCard({ advice, targets, onChanged }: { advice: Advice; targets: Target[]; onChanged: () => void }) {
+function CoachCard({ advice, targets, lastWeek, onChanged }: { advice: Advice; targets: Target[]; lastWeek: string | null; onChanged: () => void }) {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const run = async (fn: () => Promise<void>, msg: string) => {
@@ -103,6 +104,17 @@ function CoachCard({ advice, targets, onChanged }: { advice: Advice; targets: Ta
         <button type="button" disabled={busy} onClick={() => void run(() => undoChange(advice.recent!), 'Change undone')} className="mt-3 text-sm font-semibold text-dim underline-offset-4 hover:text-text hover:underline">
           Undo this change
         </button>
+      )}
+      {advice.breakWeek ? (
+        <button type="button" disabled={busy} onClick={() => void run(async () => void must(await supabase.from('diet_breaks').delete().eq('week_start', advice.breakWeek!)), 'Break unmarked')} className="mt-3 block text-xs font-semibold text-dim underline-offset-4 hover:text-text hover:underline">
+          Not a break? Unmark last week
+        </button>
+      ) : (
+        lastWeek && (
+          <button type="button" disabled={busy} onClick={() => void run(async () => void must(await supabase.from('diet_breaks').upsert({ week_start: lastWeek })), 'Marked as a diet break')} className="mt-3 block text-xs font-semibold text-dim underline-offset-4 hover:text-text hover:underline">
+            Was last week a diet break? Mark it
+          </button>
+        )
       )}
       {err && <p className="mt-2 text-sm text-bad">{err}</p>}
     </section>
@@ -149,7 +161,7 @@ export default function HomeCards({ compact = false }: { compact?: boolean }) {
   const complete = weeks.filter((w) => w.complete)
   const latest = complete.at(-1) ?? null
   const current = weeks.at(-1)?.complete === false ? weeks.at(-1)! : null
-  const advice = smartCoach(weeks, data.targets, data.changes)
+  const advice = smartCoach(weeks, data.targets, data.changes, data.breaks)
   const today = data.split.find((d) => d.day === todayName())
   const target = data.targets.find((t) => t.day_type === today?.carb_day)
   const loggedToday = data.logs.some((l) => l.date === todayISO() && l.weight_lb !== null)
@@ -186,7 +198,7 @@ export default function HomeCards({ compact = false }: { compact?: boolean }) {
         </div>
       </motion.section>
 
-      <CoachCard advice={advice} targets={data.targets} onChanged={reload} />
+      <CoachCard advice={advice} targets={data.targets} lastWeek={weeks.filter((w) => w.complete).at(-1)?.start ?? null} onChanged={reload} />
 
       <section className="card p-5">
         <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-dim">Weekly check-in in</p>
