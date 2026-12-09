@@ -301,7 +301,6 @@ function DayTimeline({ groups, dayType, split }: { groups: { name: string; items
     { time: weekday === 'Thursday' ? '6:10 AM' : '6:20 AM', title: 'Wake · weigh in', detail: rest ? '30 min fasted cardio' : '30 min zone 1–2 cardio', kind: 'routine' },
     ...at('~6:55 AM', meal(0)),
     ...at('12:00 PM', meal(1)),
-    ...(weekday === 'Wednesday' ? [{ time: '12:00 PM', title: 'Model UN', kind: 'club' as const }] : []),
     ...(rest
       ? [...at('~3:30 PM', meal(2)), ...at('~6:30 PM', meal(3)), ...at('~9:45 PM', meal(4))]
       : [...at('After class', meal(2)), { time: 'Until 5:30 PM', title: 'Athletics', kind: 'routine' as const }, { time: '5:50 PM', title: lift, detail: 'about an hour', kind: 'lift' as const }, ...at('~7:00 PM', meal(3)), ...at('~9:45 PM', meal(4))]),
