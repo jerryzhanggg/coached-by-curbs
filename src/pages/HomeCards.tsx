@@ -128,6 +128,12 @@ function Countdown() {
     return () => clearInterval(t)
   }, [])
   const s = Math.max(0, Math.floor(ms / 1000))
+  if (s === 0)
+    return (
+      <Link to="/progress" className="flex items-center justify-between rounded-2xl border border-mint/40 bg-mint/10 px-4 py-3 text-sm font-semibold text-mint">
+        Check-in day: photos + weight <span aria-hidden="true">→</span>
+      </Link>
+    )
   const parts = [
     [Math.floor(s / 86400), 'Days'],
     [Math.floor((s % 86400) / 3600), 'Hrs'],
@@ -201,7 +207,7 @@ export default function HomeCards({ compact = false }: { compact?: boolean }) {
       <CoachCard advice={advice} targets={data.targets} lastWeek={weeks.filter((w) => w.complete).at(-1)?.start ?? null} onChanged={reload} />
 
       <section className="card p-5">
-        <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-dim">Weekly check-in in</p>
+        <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-dim">Thursday check-in in</p>
         <Countdown />
         {current && <p className="mt-3 text-center text-xs text-dim">This week: {current.weighIns} of 4 weigh-ins · avg so far {fmt(current.avg)} lb</p>}
       </section>

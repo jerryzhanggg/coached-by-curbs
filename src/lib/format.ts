@@ -25,11 +25,17 @@ export function niceDate(iso: string, withWeekday = false): string {
 }
 
 /** Milliseconds until next Sunday 00:00 in New York — the weekly check-in. */
+/** Time until the Thursday check-in (photos + weight at the 6:10 AM weigh-in). 0 on Thursday after 6:10. */
 export function msToCheckIn(now = new Date()): number {
   const ny = new Date(now.toLocaleString('en-US', { timeZone: TZ }))
   const next = new Date(ny)
-  next.setHours(0, 0, 0, 0)
-  next.setDate(next.getDate() + (7 - ny.getDay()))
+  next.setHours(6, 10, 0, 0)
+  const daysAhead = (4 - ny.getDay() + 7) % 7
+  next.setDate(next.getDate() + daysAhead)
+  if (daysAhead === 0 && ny >= next) {
+    // it's Thursday: check-in day until midnight
+    return 0
+  }
   return next.getTime() - ny.getTime()
 }
 
