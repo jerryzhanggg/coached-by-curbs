@@ -201,10 +201,6 @@ function syncHum() {
   if (!should && themePlaying()) stopTheme()
 }
 
-export function wantHum(on: boolean) {
-  themeWanted = on
-  syncHum()
-}
 
 // ---- Global wiring: taps and Mac hovers anywhere in the app ----
 

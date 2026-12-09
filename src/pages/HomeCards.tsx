@@ -163,7 +163,7 @@ export default function HomeCards({ compact = false }: { compact?: boolean }) {
   const { data, error, reload } = useData(load)
   const navigate = useNavigate()
   if (!data) return <Loading error={error} />
-  const weeks = buildWeeks(data.logs)
+  const weeks = buildWeeks(data.logs, data.breaks)
   const complete = weeks.filter((w) => w.complete)
   const latest = complete.at(-1) ?? null
   const current = weeks.at(-1)?.complete === false ? weeks.at(-1)! : null

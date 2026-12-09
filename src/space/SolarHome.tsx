@@ -6,7 +6,6 @@ import { ArrowRight, Music, Minus, Plus, RotateCcw, X } from 'lucide-react'
 import { onSoundChange, setHumEnabled, sound, space } from '../lib/sound'
 import { SpaceScene, PLANETS } from './Scene'
 import type { BodyKey } from './Scene'
-import wordmark from '../assets/wordmark.png'
 import { must, supabase } from '../lib/supabase'
 import type { DayType, Lift, LiftSet, LogRow, MealItem, SplitDay, Target } from '../lib/supabase'
 import { galaxyState } from '../lib/galaxy'
@@ -17,13 +16,14 @@ import { TrendChart } from '../components/TrendChart'
 import HomeCards from '../pages/HomeCards'
 
 async function load() {
-  const [logs, split, targets, lifts, meals, sets] = await Promise.all([
+  const [logs, split, targets, lifts, meals, sets, breaks] = await Promise.all([
     supabase.from('daily_log').select('*').order('date'),
     supabase.from('training_split').select('*').order('sort_order'),
     supabase.from('targets').select('*'),
     supabase.from('lifts').select('*').order('sort_order'),
     supabase.from('meal_items').select('*').order('sort_order'),
     supabase.from('lift_sets').select('*').order('date'),
+    supabase.from('diet_breaks').select('week_start'),
   ])
   return {
     logs: must<LogRow[]>(logs),
@@ -32,6 +32,7 @@ async function load() {
     lifts: must<Lift[]>(lifts),
     meals: must<MealItem[]>(meals),
     sets: must<LiftSet[]>(sets),
+    breaks: must<{ week_start: string }[]>(breaks).map((b) => b.week_start),
   }
 }
 type Data = Awaited<ReturnType<typeof load>>
@@ -59,7 +60,6 @@ export default function SolarHome() {
     const s = new SpaceScene({
       container: stage.current,
       labels: labels.current,
-      logoUrl: wordmark,
       onSelect: (k) => setSel(k),
     })
     scene.current = s
@@ -87,7 +87,7 @@ export default function SolarHome() {
     }
   }, [])
 
-  const weeks = data ? buildWeeks(data.logs) : []
+  const weeks = data ? buildWeeks(data.logs, data.breaks) : []
   const latest = weeks.filter((w) => w.complete).at(-1) ?? null
   const galaxy = data ? galaxyState(data.logs, data.sets, weeks) : null
 
@@ -243,7 +243,7 @@ function PlanetPanel({ k, data }: { k: Exclude<BodyKey, 'ship'>; data: Data }) {
     )
   }
   if (k === 'progress') {
-    const weeks = buildWeeks(data.logs)
+    const weeks = buildWeeks(data.logs, data.breaks)
     const complete = weeks.filter((w) => w.complete)
     const latest = complete.at(-1)
     const current = weeks.at(-1)?.complete === false ? weeks.at(-1) : undefined

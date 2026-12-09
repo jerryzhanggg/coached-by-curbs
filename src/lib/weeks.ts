@@ -2,7 +2,7 @@ import type { LogRow } from './supabase'
 
 export const MIN_WEIGH_INS = 4
 
-export type Status = 'Baseline' | 'On track' | 'Slow: watch' | 'Stalled 2 wks: adjust' | 'Too fast' | 'Gaining' | 'In progress'
+export type Status = 'Baseline' | 'On track' | 'Slow: watch' | 'Stalled 2 wks: adjust' | 'Too fast' | 'Gaining' | 'In progress' | 'Diet break' | 'Post-break'
 
 export type Week = {
   label: string
@@ -32,7 +32,8 @@ const nums = (xs: (number | null)[]) => xs.filter((v): v is number => v !== null
  * Same rules as the original coaching Sheet: a week counts once it has 4+ weigh-ins, and its
  * status comes from the % change of the weekly average versus the last complete week.
  */
-export function buildWeeks(rows: LogRow[]): Week[] {
+/** `breaks` = week starts marked as diet breaks; that week and the one after aren't judged. */
+export function buildWeeks(rows: LogRow[], breaks: string[] = []): Week[] {
   const groups = new Map<string, LogRow[]>()
   for (const r of [...rows].sort((a, b) => a.date.localeCompare(b.date))) {
     const key = weekStart(r.date)
@@ -73,6 +74,8 @@ export function buildWeeks(rows: LogRow[]): Week[] {
       steps: mean(nums(list.map((r) => r.steps))),
       sleep: mean(nums(list.map((r) => (r.sleep_h === null ? null : Number(r.sleep_h))))),
     }
+    if (complete && breaks.includes(start)) week.status = 'Diet break'
+    else if (complete && prev && breaks.includes(prev.start)) week.status = 'Post-break'
     weeks.push(week)
     if (complete) prev = week
   })
@@ -88,33 +91,3 @@ export function toneOf(status: Status): Tone {
   return 'quiet'
 }
 
-/** The self-coaching note for a week: what the status means and what to do about it. */
-export function coachNote(week: Week | null, current: Week | null): { title: string; body: string } {
-  const missing =
-    current && !current.complete
-      ? ` This week has ${current.weighIns} of ${MIN_WEIGH_INS} weigh-ins so far, so keep stepping on the scale.`
-      : ''
-  if (!week) return { title: 'Building your baseline', body: `Log at least ${MIN_WEIGH_INS} weigh-ins this week to get your first average.${missing}` }
-  switch (week.status) {
-    case 'On track':
-      return { title: 'Right on pace', body: `Losing 0.5–1% a week is the sweet spot for keeping muscle. Change nothing.${missing}` }
-    case 'Slow: watch':
-      return { title: 'A bit slow — hold steady', body: `One slow week is often just water. Keep the plan and watch next week before changing anything.${missing}` }
-    case 'Stalled 2 wks: adjust':
-      return {
-        title: 'Two slow weeks — time to adjust',
-        body: `Start with movement: add about 2,000 steps a day. If it is still stalled next week, trim a little from rest-day carbs rather than cutting protein.${missing}`,
-      }
-    case 'Too fast':
-      return {
-        title: 'Dropping too fast',
-        body: `Losing over 1% a week risks muscle and energy. Add some food back, ideally carbs around training.${missing}`,
-      }
-    case 'Gaining':
-      return { title: 'Average went up', body: `Check sodium, sleep and whether meals drifted from the plan. One week up is not a trend — log carefully this week.${missing}` }
-    case 'Baseline':
-      return { title: 'Baseline set', body: `Next full week is the first comparison.${missing}` }
-    default:
-      return { title: 'Week in progress', body: missing.trim() }
-  }
-}

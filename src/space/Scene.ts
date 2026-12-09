@@ -143,7 +143,6 @@ function starLayer(n: number, rMin: number, rMax: number, size: number, color: n
 export type SceneOptions = {
   container: HTMLElement
   labels: HTMLElement
-  logoUrl: string
   onSelect: (key: BodyKey | null) => void
 }
 

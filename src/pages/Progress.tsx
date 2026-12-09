@@ -7,9 +7,13 @@ import { TrendChart } from '../components/TrendChart'
 import CheckIns from './CheckIns'
 
 export default function Progress() {
-  const { data, error } = useData(async () => must<LogRow[]>(await supabase.from('daily_log').select('*').order('date')))
-  if (!data) return <Loading error={error} />
-  const weeks = buildWeeks(data)
+  const { data: all, error } = useData(async () => {
+    const [logs, breaks] = await Promise.all([supabase.from('daily_log').select('*').order('date'), supabase.from('diet_breaks').select('week_start')])
+    return { logs: must<LogRow[]>(logs), breaks: must<{ week_start: string }[]>(breaks).map((b) => b.week_start) }
+  })
+  if (!all) return <Loading error={error} />
+  const data = all.logs
+  const weeks = buildWeeks(data, all.breaks)
   const complete = weeks.filter((w) => w.complete)
   const first = complete[0]
   const last = complete.at(-1)
