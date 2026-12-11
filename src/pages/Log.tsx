@@ -117,7 +117,7 @@ export default function Log() {
               <div>
                 <p className="font-semibold">{niceDate(r.date, true)}</p>
                 <p className="text-xs text-dim">
-                  {[r.steps !== null && `${fmtInt(r.steps)} steps`, r.sleep_h !== null ? `${fmt(r.sleep_h)} h sleep` : r.bed_time && `asleep ${clock(r.bed_time)}`, r.waist_in !== null && `${fmt(r.waist_in, 2)} in waist`, r.note].filter(Boolean).join(' · ') || 'Weight only'}
+                  {[r.steps !== null && `${fmtInt(r.steps)} steps`, r.kcal_in != null && `${fmtInt(r.kcal_in)} kcal`, r.sleep_h !== null ? `${fmt(r.sleep_h)} h sleep` : r.bed_time && `asleep ${clock(r.bed_time)}`, r.waist_in !== null && `${fmt(r.waist_in, 2)} in waist`, r.note].filter(Boolean).join(' · ') || 'Weight only'}
                 </p>
               </div>
               <div className="flex items-center gap-2">

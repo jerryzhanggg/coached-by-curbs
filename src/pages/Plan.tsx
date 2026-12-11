@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { Check, Plus } from 'lucide-react'
+import { Plus, RefreshCw } from 'lucide-react'
 import { must, supabase } from '../lib/supabase'
-import type { DayType, MealItem, SplitDay, Target } from '../lib/supabase'
+import type { LogRow, DayType, MealItem, SplitDay, Target } from '../lib/supabase'
 import { fmtInt, todayISO, todayName } from '../lib/format'
 import { EditSheet, GlowButton, Loading, PageTitle, Pill, Segmented, numOrNull, str, textOrNull, useData } from '../components/ui'
 
@@ -11,12 +11,13 @@ type Tab = 'training' | 'meals' | 'targets'
 const DAY_TYPES: DayType[] = ['High', 'Medium', 'Rest']
 
 async function load() {
-  const [split, meals, targets] = await Promise.all([
+  const [split, meals, targets, today] = await Promise.all([
     supabase.from('training_split').select('*').order('sort_order'),
     supabase.from('meal_items').select('*').order('sort_order'),
     supabase.from('targets').select('*'),
+    supabase.from('daily_log').select('*').eq('date', todayISO()),
   ])
-  return { split: must<SplitDay[]>(split), meals: must<MealItem[]>(meals), targets: must<Target[]>(targets) }
+  return { split: must<SplitDay[]>(split), meals: must<MealItem[]>(meals), targets: must<Target[]>(targets), today: ((today.data ?? [])[0] ?? null) as LogRow | null }
 }
 
 export default function Plan() {
@@ -38,7 +39,7 @@ export default function Plan() {
         ]}
       />
       {tab === 'training' && <Training split={data.split} reload={reload} />}
-      {tab === 'meals' && <Meals meals={data.meals} targets={data.targets} split={data.split} todayCarb={todayCarb} reload={reload} />}
+      {tab === 'meals' && <Meals meals={data.meals} targets={data.targets} split={data.split} todayCarb={todayCarb} today={data.today} reload={reload} />}
       {tab === 'targets' && <Targets targets={data.targets} reload={reload} />}
     </div>
   )
@@ -81,35 +82,50 @@ function Training({ split, reload }: { split: SplitDay[]; reload: () => void }) 
   )
 }
 
-/** Which meals are checked off today, kept on this phone only. */
-function useEaten() {
-  const key = `eaten-${todayISO()}`
-  const [eaten, setEaten] = useState<string[]>(() => {
-    try {
-      return JSON.parse(localStorage.getItem(key) ?? '[]') as string[]
-    } catch {
-      return []
-    }
-  })
-  useEffect(() => {
-    try {
-      // Yesterday's check-offs are no longer needed
-      Object.keys(localStorage)
-        .filter((k) => k.startsWith('eaten-') && k !== key)
-        .forEach((k) => localStorage.removeItem(k))
-      localStorage.setItem(key, JSON.stringify(eaten))
-    } catch {
-      /* private mode */
-    }
-  }, [key, eaten])
-  return [eaten, setEaten] as const
+/** Today's intake, filled in each night by the iPhone Shortcut (Cronometer → Apple Health → app). */
+function Intake({ today, target }: { today: LogRow | null; target?: Target }) {
+  const rows = [
+    { label: 'kcal', got: today?.kcal_in, goal: target?.kcal },
+    { label: 'Protein', got: today?.protein_in, goal: target?.protein_g },
+    { label: 'Carbs', got: today?.carbs_in, goal: target?.carbs_g },
+    { label: 'Fat', got: today?.fat_in, goal: target?.fat_g },
+  ]
+  const synced = today?.intake_synced_at ? new Date(today.intake_synced_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : null
+  return (
+    <section className="card px-4 py-3">
+      <div className="mb-2 flex items-center justify-between">
+        <p className="text-sm font-semibold">Today's intake</p>
+        <span className="flex items-center gap-1 text-xs text-dim">
+          <RefreshCw size={12} /> {synced ? `Synced ${synced}` : 'Syncs from Cronometer tonight'}
+        </span>
+      </div>
+      <div className="grid grid-cols-[1.5fr_1fr_1fr_1fr] gap-2">
+        {rows.map((r) => {
+          const got = r.got === null || r.got === undefined ? null : Number(r.got)
+          const goal = r.goal === null || r.goal === undefined ? null : Number(r.goal)
+          const pct = got !== null && goal ? Math.min(100, (got / goal) * 100) : 0
+          return (
+            <div key={r.label} className="min-w-0">
+              <p className="text-[11px] text-dim">{r.label}</p>
+              <p className="whitespace-nowrap text-sm font-semibold tabular-nums">
+                {got === null ? '—' : fmtInt(got)}
+                <span className="text-xs font-normal text-dim"> / {fmtInt(goal)}</span>
+              </p>
+              <div className="mt-1 h-1 rounded-full bg-white/10">
+                <div className="h-1 rounded-full bg-mint" style={{ width: `${pct}%` }} />
+              </div>
+            </div>
+          )
+        })}
+      </div>
+    </section>
+  )
 }
 
-function Meals({ meals, targets, split, todayCarb, reload }: { meals: MealItem[]; targets: Target[]; split: SplitDay[]; todayCarb: DayType; reload: () => void }) {
+function Meals({ meals, targets, split, todayCarb, today, reload }: { meals: MealItem[]; targets: Target[]; split: SplitDay[]; todayCarb: DayType; today: LogRow | null; reload: () => void }) {
   const [day, setDay] = useState<DayType>(todayCarb)
   const [view, setView] = useState<'timeline' | 'meals'>('timeline')
   const [editing, setEditing] = useState<Partial<MealItem> | null>(null)
-  const [eaten, setEaten] = useEaten()
   const rows = meals.filter((m) => m.day_type === day)
   const groups: { name: string; items: MealItem[] }[] = []
   for (const r of rows) {
@@ -120,15 +136,14 @@ function Meals({ meals, targets, split, todayCarb, reload }: { meals: MealItem[]
   }
   const target = targets.find((t) => t.day_type === day)
   const isToday = day === todayCarb
-  const done = groups.filter((g) => eaten.includes(`${day}|${g.name}`)).length
 
   return (
     <>
       <Segmented<DayType> value={day} onChange={setDay} options={DAY_TYPES.map((d) => ({ value: d, label: d === todayCarb ? `${d} •` : d }))} />
       <div className="flex items-center justify-between text-sm text-dim">
         <span>{fmtInt(target?.kcal)} kcal · {fmtInt(target?.protein_g)}P · {fmtInt(target?.carbs_g)}C · {fmtInt(target?.fat_g)}F</span>
-        {isToday && <span className="font-semibold text-mint">{done}/{groups.length} eaten</span>}
       </div>
+      {isToday && <Intake today={today} target={target} />}
       <Segmented<'timeline' | 'meals'>
         value={view}
         onChange={setView}
@@ -143,19 +158,10 @@ function Meals({ meals, targets, split, todayCarb, reload }: { meals: MealItem[]
       <div className="space-y-3 lg:grid lg:grid-cols-2 lg:items-start lg:gap-3 lg:space-y-0">
         {groups.map((g, i) => {
           const [title, sub] = g.name.includes(':') ? [g.name.slice(0, g.name.indexOf(':')), g.name.slice(g.name.indexOf(':') + 1).trim()] : [g.name, '']
-          const key = `${day}|${g.name}`
-          const ate = eaten.includes(key)
           return (
-            <motion.section key={g.name} className={`card ${ate ? 'opacity-60' : ''}`} initial={{ opacity: 0, y: 8 }} animate={{ opacity: ate ? 0.6 : 1, y: 0 }} transition={{ delay: i * 0.04 }}>
+            <motion.section key={g.name} className="card" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04 }}>
               <div className="flex items-center gap-3 border-b border-line px-4 py-3">
-                <button
-                  type="button"
-                  aria-label={ate ? 'Mark not eaten' : 'Mark eaten'}
-                  onClick={() => setEaten(ate ? eaten.filter((k) => k !== key) : [...eaten, key])}
-                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${ate ? 'glow-btn bg-mint text-mint-ink' : 'border border-white/25 text-dim'}`}
-                >
-                  {ate ? <Check size={15} /> : i + 1}
-                </button>
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/25 text-xs font-bold text-dim">{i + 1}</span>
                 <div className="min-w-0">
                   <p className="font-semibold">{title}</p>
                   {sub && <p className="text-xs text-dim">{sub}</p>}
