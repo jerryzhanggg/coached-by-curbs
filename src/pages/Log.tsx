@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Camera, Moon } from 'lucide-react'
 import { CardioBar } from '../components/GymMode'
 import { must, supabase } from '../lib/supabase'
-import type { LogRow } from '../lib/supabase'
+import type { LogRow, SplitDay, Target } from '../lib/supabase'
 import { fmt, fmtInt, getTZ, niceDate, todayISO } from '../lib/format'
 import { EditSheet, Loading, PageTitle, GlowButton, numOrNull, str, textOrNull, useData } from '../components/ui'
 import type { Field, Values } from '../components/ui'
@@ -14,6 +14,10 @@ const FIELDS: Field[] = [
   { key: 'cardio_am_min', label: 'Morning cardio (min)', type: 'number', step: '1', placeholder: '20' },
   { key: 'cardio_pre_min', label: 'Cardio before lifting (min)', type: 'number', step: '1', placeholder: '10' },
   { key: 'cardio_post_min', label: 'Cardio after lifting (min)', type: 'number', step: '1', placeholder: '10' },
+  { key: 'kcal_in', label: 'Calories eaten (synced from Cronometer)', type: 'number', step: '1' },
+  { key: 'protein_in', label: 'Protein eaten (g)', type: 'number', step: '1' },
+  { key: 'carbs_in', label: 'Carbs eaten (g)', type: 'number', step: '1' },
+  { key: 'fat_in', label: 'Fat eaten (g)', type: 'number', step: '1' },
   { key: 'bed_time', label: 'Fell asleep', type: 'time' },
   { key: 'wake_time', label: 'Woke up', type: 'time' },
   { key: 'waist_in', label: 'Waist (in)', type: 'number', step: '0.01', placeholder: '27.05' },
@@ -42,6 +46,10 @@ const toValues = (r: Partial<LogRow>): Values => ({
   date: r.date ?? todayISO(),
   weight_lb: str(r.weight_lb),
   steps: str(r.steps),
+  kcal_in: str(r.kcal_in),
+  protein_in: str(r.protein_in),
+  carbs_in: str(r.carbs_in),
+  fat_in: str(r.fat_in),
   cardio_am_min: str(r.cardio_am_min),
   cardio_pre_min: str(r.cardio_pre_min),
   cardio_post_min: str(r.cardio_post_min),
@@ -57,6 +65,10 @@ const toRow = (v: Values) => ({
   date: String(v.date),
   weight_lb: numOrNull(v.weight_lb),
   steps: numOrNull(v.steps),
+  kcal_in: numOrNull(v.kcal_in),
+  protein_in: numOrNull(v.protein_in),
+  carbs_in: numOrNull(v.carbs_in),
+  fat_in: numOrNull(v.fat_in),
   cardio_am_min: numOrNull(v.cardio_am_min),
   cardio_pre_min: numOrNull(v.cardio_pre_min),
   cardio_post_min: numOrNull(v.cardio_post_min),
@@ -69,9 +81,6 @@ const toRow = (v: Values) => ({
 })
 
 const SLEEP_FIELDS: Field[] = [
-  { key: 'cardio_am_min', label: 'Morning cardio (min)', type: 'number', step: '1', placeholder: '20' },
-  { key: 'cardio_pre_min', label: 'Cardio before lifting (min)', type: 'number', step: '1', placeholder: '10' },
-  { key: 'cardio_post_min', label: 'Cardio after lifting (min)', type: 'number', step: '1', placeholder: '10' },
   { key: 'bed_time', label: 'Fell asleep', type: 'time' },
   { key: 'wake_time', label: 'Woke up (fill in tomorrow morning)', type: 'time' },
 ]
@@ -86,7 +95,21 @@ function sleepDate() {
 }
 
 export default function Log() {
-  const { data, error, reload } = useData(async () => must<LogRow[]>(await supabase.from('daily_log').select('*').order('date', { ascending: false })))
+  const { data: all, error, reload } = useData(async () => {
+    const [logs, targets, split] = await Promise.all([
+      supabase.from('daily_log').select('*').order('date', { ascending: false }),
+      supabase.from('targets').select('*'),
+      supabase.from('training_split').select('*'),
+    ])
+    return { logs: must<LogRow[]>(logs), targets: must<Target[]>(targets), split: must<SplitDay[]>(split) }
+  })
+  const data = all?.logs
+  // the target for a date: that weekday's day type in the split
+  const targetFor = (date: string) => {
+    const weekday = new Date(`${date}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' })
+    const type = all?.split.find((d) => d.day === weekday)?.carb_day
+    return all?.targets.find((t) => t.day_type === type)
+  }
   const [editing, setEditing] = useState<Partial<LogRow> | null>(null)
   const [sleepOnly, setSleepOnly] = useState(false)
   if (!data) return <Loading error={error} />
@@ -131,8 +154,9 @@ export default function Log() {
               <div>
                 <p className="font-semibold">{niceDate(r.date, true)}</p>
                 <p className="text-xs text-dim">
-                  {[r.steps !== null && `${fmtInt(r.steps)} steps`, r.kcal_in != null && `${fmtInt(r.kcal_in)} kcal`, (r.cardio_am_min || r.cardio_pre_min || r.cardio_post_min) && `cardio ${(r.cardio_am_min ?? 0) + (r.cardio_pre_min ?? 0) + (r.cardio_post_min ?? 0)} min`, r.sleep_h !== null ? `${fmt(r.sleep_h)} h sleep` : r.bed_time && `asleep ${clock(r.bed_time)}`, r.waist_in !== null && `${fmt(r.waist_in, 2)} in waist`, r.note].filter(Boolean).join(' · ') || 'Weight only'}
+                  {[r.steps !== null && `${fmtInt(r.steps)} steps`, (r.cardio_am_min || r.cardio_pre_min || r.cardio_post_min) && `cardio ${(r.cardio_am_min ?? 0) + (r.cardio_pre_min ?? 0) + (r.cardio_post_min ?? 0)} min`, r.sleep_h !== null ? `${fmt(r.sleep_h)} h sleep` : r.bed_time && `asleep ${clock(r.bed_time)}`, r.waist_in !== null && `${fmt(r.waist_in, 2)} in waist`, r.note].filter(Boolean).join(' · ') || (r.kcal_in != null ? '' : 'Weight only')}
                 </p>
+                {r.kcal_in != null && <Macros r={r} target={targetFor(r.date)} />}
               </div>
               <div className="flex items-center gap-2">
                 {r.photos_taken && <Camera size={14} className="text-chrome" />}
@@ -171,6 +195,30 @@ export default function Log() {
             : undefined
         }
       />
+    </div>
+  )
+}
+
+/** What you ate that day (from Cronometer) against that day's target. */
+function Macros({ r, target }: { r: LogRow; target?: Target }) {
+  const kcal = Number(r.kcal_in ?? 0)
+  const goal = target?.kcal ? Number(target.kcal) : null
+  const pct = goal ? Math.min(100, (kcal / goal) * 100) : 0
+  return (
+    <div className="mt-1.5 max-w-[15rem]">
+      <p className="text-xs tabular-nums">
+        <span className="font-semibold text-text">{fmtInt(kcal)}</span>
+        {goal && <span className="text-dim"> / {fmtInt(goal)} kcal</span>}
+        <span className="text-dim">
+          {' '}
+          · {fmtInt(r.protein_in)}P · {fmtInt(r.carbs_in)}C · {fmtInt(r.fat_in)}F
+        </span>
+      </p>
+      {goal && (
+        <div className="mt-1 h-1 rounded-full bg-white/10">
+          <div className="h-1 rounded-full bg-mint" style={{ width: `${pct}%` }} />
+        </div>
+      )}
     </div>
   )
 }
