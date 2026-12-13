@@ -3,7 +3,25 @@ export const fmtInt = (n: number | null | undefined) => (n === null || n === und
 export const fmtSigned = (n: number | null | undefined, d = 1) =>
   n === null || n === undefined ? '—' : `${n > 0 ? '+' : ''}${n.toFixed(d)}`
 
-const TZ = 'America/New_York'
+let TZ = 'America/New_York'
+/** Set from Settings on load, so dates follow the user's time zone. */
+export function setTZ(tz: string | null | undefined) {
+  if (!tz) return
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: tz })
+    TZ = tz
+  } catch {
+    /* unknown zone: keep the old one */
+  }
+}
+export const getTZ = () => TZ
+
+/** Minutes after midnight right now, in the user's time zone. */
+export function nowMinutes() {
+  const p = new Intl.DateTimeFormat('en-US', { timeZone: TZ, hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(new Date())
+  const g = (t: string) => Number(p.find((x) => x.type === t)?.value ?? 0)
+  return g('hour') * 60 + g('minute')
+}
 
 /** Today's date in New York, as YYYY-MM-DD. */
 export function todayISO(): string {

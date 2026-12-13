@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { BrowserRouter, NavLink, Route, Routes, useLocation } from 'react-router-dom'
+import { BrowserRouter, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { ChartLine, Dumbbell, House, LogOut, NotebookPen, Salad } from 'lucide-react'
 import { supabase } from './lib/supabase'
@@ -14,6 +14,8 @@ import Log from './pages/Log'
 import Progress from './pages/Progress'
 import Lifts from './pages/Lifts'
 import Plan from './pages/Plan'
+import Setup from './pages/Setup'
+import { loadSettings } from './lib/settings'
 
 const TABS = [
   { to: '/', label: 'Home', icon: House },
@@ -49,6 +51,15 @@ export default function App() {
 
 function Shell() {
   const location = useLocation()
+  // settings (time zone, step goal, first-run setup) load before any page draws
+  const [ready, setReady] = useState<null | { onboarded: boolean }>(null)
+  useEffect(() => {
+    loadSettings()
+      .then((s) => setReady({ onboarded: s.onboarded }))
+      .catch(() => setReady({ onboarded: true }))
+  }, [])
+  if (!ready) return null
+  if (!ready.onboarded && location.pathname !== '/setup') return <Navigate to="/setup" replace />
   return (
     <>
       <FloatingOrb />
@@ -112,6 +123,7 @@ function Shell() {
                   <Route path="/progress" element={<Progress />} />
                   <Route path="/lifts" element={<Lifts />} />
                   <Route path="/plan" element={<Plan />} />
+                  <Route path="/setup" element={<Setup />} />
                   <Route path="*" element={<Home />} />
                 </Routes>
               </motion.div>

@@ -1,34 +1,60 @@
-import { useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { Plus, RefreshCw } from 'lucide-react'
+import { Clock, Plus, RefreshCw, Settings2 } from 'lucide-react'
 import { must, supabase } from '../lib/supabase'
-import type { LogRow, DayType, MealItem, SplitDay, Target } from '../lib/supabase'
+import type { Food, LogRow, MealItem, MealTiming, RoutineBlock, Session, SplitDay, Target } from '../lib/supabase'
 import { fmtInt, todayISO, todayName } from '../lib/format'
-import { EditSheet, GlowButton, Loading, PageTitle, Pill, Segmented, numOrNull, str, textOrNull, useData } from '../components/ui'
+import { WEEK, dayTypeTrains, isTrainingDay, macrosOf, orderedTypes, resolveDay, swapsFor, timingLabel } from '../lib/plan'
+import { EditSheet, GlowButton, Loading, PageTitle, Segmented, numOrNull, str, textOrNull, useData } from '../components/ui'
+import { DayTimeline, MealTimingSheet, RoutineEditor } from './PlanTimeline'
+import { Training } from './PlanTraining'
+import { Foods } from './PlanFoods'
 
-type Tab = 'training' | 'meals' | 'targets'
-const DAY_TYPES: DayType[] = ['High', 'Medium', 'Rest']
+type Tab = 'training' | 'meals' | 'targets' | 'foods'
 
 async function load() {
-  const [split, meals, targets, today] = await Promise.all([
+  const [split, meals, targets, today, blocks, timing, foods, sessions] = await Promise.all([
     supabase.from('training_split').select('*').order('sort_order'),
     supabase.from('meal_items').select('*').order('sort_order'),
     supabase.from('targets').select('*'),
     supabase.from('daily_log').select('*').eq('date', todayISO()),
+    supabase.from('routine_blocks').select('*').order('sort_order'),
+    supabase.from('meal_timing').select('*'),
+    supabase.from('foods').select('*').order('name'),
+    supabase.from('sessions').select('*').order('sort_order'),
   ])
-  return { split: must<SplitDay[]>(split), meals: must<MealItem[]>(meals), targets: must<Target[]>(targets), today: ((today.data ?? [])[0] ?? null) as LogRow | null }
+  return {
+    split: must<SplitDay[]>(split),
+    meals: must<MealItem[]>(meals),
+    targets: must<Target[]>(targets),
+    today: ((today.data ?? [])[0] ?? null) as LogRow | null,
+    blocks: must<RoutineBlock[]>(blocks),
+    timing: must<MealTiming[]>(timing),
+    foods: must<Food[]>(foods),
+    sessions: must<Session[]>(sessions),
+  }
 }
+type Data = Awaited<ReturnType<typeof load>>
 
 export default function Plan() {
   const [params, setParams] = useSearchParams()
   const tab = (params.get('tab') as Tab | null) ?? 'training'
   const { data, error, reload } = useData(load)
   if (!data) return <Loading error={error} />
-  const todayCarb = data.split.find((d) => d.day === todayName())?.carb_day ?? 'Medium'
+  const types = orderedTypes(data.targets).map((t) => t.day_type)
+  const todayType = data.split.find((d) => d.day === todayName())?.carb_day ?? types[0] ?? ''
   return (
     <div className="space-y-4">
-      <PageTitle>Plan</PageTitle>
+      <PageTitle
+        right={
+          <Link to="/setup" className="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1.5 text-xs font-semibold text-dim hover:text-text">
+            <Settings2 size={14} /> Setup
+          </Link>
+        }
+      >
+        Plan
+      </PageTitle>
       <Segmented<Tab>
         value={tab}
         onChange={(t) => setParams({ tab: t }, { replace: true })}
@@ -36,49 +62,14 @@ export default function Plan() {
           { value: 'training', label: 'Training' },
           { value: 'meals', label: 'Meals' },
           { value: 'targets', label: 'Targets' },
+          { value: 'foods', label: 'Foods' },
         ]}
       />
-      {tab === 'training' && <Training split={data.split} reload={reload} />}
-      {tab === 'meals' && <Meals meals={data.meals} targets={data.targets} split={data.split} todayCarb={todayCarb} today={data.today} reload={reload} />}
-      {tab === 'targets' && <Targets targets={data.targets} reload={reload} />}
+      {tab === 'training' && <Training split={data.split} sessions={data.sessions} targets={data.targets} reload={reload} />}
+      {tab === 'meals' && <Meals data={data} types={types} todayType={todayType} reload={reload} />}
+      {tab === 'targets' && <Targets data={data} reload={reload} />}
+      {tab === 'foods' && <Foods foods={data.foods} meals={data.meals} reload={reload} />}
     </div>
-  )
-}
-
-function Training({ split, reload }: { split: SplitDay[]; reload: () => void }) {
-  const [editing, setEditing] = useState<SplitDay | null>(null)
-  const today = todayName()
-  return (
-    <>
-      <ul className="space-y-2 lg:grid lg:grid-cols-2 lg:gap-2 lg:space-y-0">
-        {split.map((d) => (
-          <li key={d.id}>
-            <button type="button" onClick={() => setEditing(d)} className={`card flex w-full items-center justify-between gap-3 px-4 py-3 text-left ${d.day === today ? 'card-hot' : ''}`}>
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-widest text-dim">{d.day}{d.day === today ? ' · today' : ''}</p>
-                <p className="font-semibold">{d.workout}</p>
-              </div>
-              {d.carb_day && <Pill tone="quiet">{d.carb_day}</Pill>}
-            </button>
-          </li>
-        ))}
-      </ul>
-      <EditSheet
-        open={editing !== null}
-        title={editing ? editing.day : ''}
-        fields={[
-          { key: 'workout', label: 'Workout', type: 'text' },
-          { key: 'carb_day', label: 'Carb day', type: 'select', options: DAY_TYPES },
-        ]}
-        initial={{ workout: str(editing?.workout), carb_day: editing?.carb_day ?? 'Medium' }}
-        onClose={() => setEditing(null)}
-        onSave={async (v) => {
-          if (!editing) return
-          must(await supabase.from('training_split').update({ workout: textOrNull(v.workout), carb_day: String(v.carb_day) }).eq('id', editing.id))
-          reload()
-        }}
-      />
-    </>
   )
 }
 
@@ -99,33 +90,42 @@ function Intake({ today, target }: { today: LogRow | null; target?: Target }) {
           <RefreshCw size={12} /> {synced ? `Synced ${synced}` : 'Syncs from Cronometer tonight'}
         </span>
       </div>
-      <div className="grid grid-cols-[1.5fr_1fr_1fr_1fr] gap-2">
-        {rows.map((r) => {
-          const got = r.got === null || r.got === undefined ? null : Number(r.got)
-          const goal = r.goal === null || r.goal === undefined ? null : Number(r.goal)
-          const pct = got !== null && goal ? Math.min(100, (got / goal) * 100) : 0
-          return (
-            <div key={r.label} className="min-w-0">
-              <p className="text-[11px] text-dim">{r.label}</p>
-              <p className="whitespace-nowrap text-sm font-semibold tabular-nums">
-                {got === null ? '—' : fmtInt(got)}
-                <span className="text-xs font-normal text-dim"> / {fmtInt(goal)}</span>
-              </p>
-              <div className="mt-1 h-1 rounded-full bg-white/10">
-                <div className="h-1 rounded-full bg-mint" style={{ width: `${pct}%` }} />
-              </div>
-            </div>
-          )
-        })}
-      </div>
+      <MacroRow rows={rows} />
     </section>
   )
 }
 
-function Meals({ meals, targets, split, todayCarb, today, reload }: { meals: MealItem[]; targets: Target[]; split: SplitDay[]; todayCarb: DayType; today: LogRow | null; reload: () => void }) {
-  const [day, setDay] = useState<DayType>(todayCarb)
+function MacroRow({ rows }: { rows: { label: string; got: number | null | undefined; goal: number | null | undefined }[] }) {
+  return (
+    <div className="grid grid-cols-[1.5fr_1fr_1fr_1fr] gap-2">
+      {rows.map((r) => {
+        const got = r.got === null || r.got === undefined ? null : Number(r.got)
+        const goal = r.goal === null || r.goal === undefined ? null : Number(r.goal)
+        const pct = got !== null && goal ? Math.min(100, (got / goal) * 100) : 0
+        return (
+          <div key={r.label} className="min-w-0">
+            <p className="text-[11px] text-dim">{r.label}</p>
+            <p className="whitespace-nowrap text-sm font-semibold tabular-nums">
+              {got === null ? '—' : fmtInt(got)}
+              <span className="text-xs font-normal text-dim"> / {fmtInt(goal)}</span>
+            </p>
+            <div className="mt-1 h-1 rounded-full bg-white/10">
+              <div className="h-1 rounded-full bg-mint" style={{ width: `${pct}%` }} />
+            </div>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+function Meals({ data, types, todayType, reload }: { data: Data; types: string[]; todayType: string; reload: () => void }) {
+  const { meals, targets, split, today, blocks, timing, foods } = data
+  const [day, setDay] = useState<string>(todayType)
   const [view, setView] = useState<'timeline' | 'meals'>('timeline')
   const [editing, setEditing] = useState<Partial<MealItem> | null>(null)
+  const [when, setWhen] = useState<{ dayType: string; meal: string; timing?: MealTiming } | null>(null)
+  const [routine, setRoutine] = useState(false)
   const rows = meals.filter((m) => m.day_type === day)
   const groups: { name: string; items: MealItem[] }[] = []
   for (const r of rows) {
@@ -135,15 +135,33 @@ function Meals({ meals, targets, split, todayCarb, today, reload }: { meals: Mea
     else groups.push({ name, items: [r] })
   }
   const target = targets.find((t) => t.day_type === day)
-  const isToday = day === todayCarb
+  const isToday = day === todayType
+  // which weekday to show the routine for: today, or the first day of the week that uses this day type
+  const weekday = isToday ? todayName() : (split.find((d) => d.carb_day === day)?.day ?? todayName())
+  const training = isToday ? isTrainingDay(split, weekday) : dayTypeTrains(split, day)
+  const resolved = resolveDay(blocks, weekday, training)
+  const workout = training ? (split.find((d) => d.day === weekday)?.workout ?? null) : null
+  const total = macrosOf(rows, foods)
+  const timingFor = (meal: string) => timing.find((t) => t.day_type === day && t.meal === meal)
 
   return (
     <>
-      <Segmented<DayType> value={day} onChange={setDay} options={DAY_TYPES.map((d) => ({ value: d, label: d === todayCarb ? `${d} •` : d }))} />
-      <div className="flex items-center justify-between text-sm text-dim">
-        <span>{fmtInt(target?.kcal)} kcal · {fmtInt(target?.protein_g)}P · {fmtInt(target?.carbs_g)}C · {fmtInt(target?.fat_g)}F</span>
-      </div>
+      <Segmented<string> value={day} onChange={setDay} options={types.map((d) => ({ value: d, label: d === todayType ? `${d} •` : d }))} />
       {isToday && <Intake today={today} target={target} />}
+      <section className="card px-4 py-3">
+        <div className="mb-2 flex items-center justify-between">
+          <p className="text-sm font-semibold">This plan adds up to</p>
+          {total.missing.length > 0 && <span className="text-xs text-dim">{total.missing.length} food{total.missing.length > 1 ? 's' : ''} missing macros</span>}
+        </div>
+        <MacroRow
+          rows={[
+            { label: 'kcal', got: total.kcal, goal: target?.kcal },
+            { label: 'Protein', got: total.protein, goal: target?.protein_g },
+            { label: 'Carbs', got: total.carbs, goal: target?.carbs_g },
+            { label: 'Fat', got: total.fat, goal: target?.fat_g },
+          ]}
+        />
+      </section>
       <Segmented<'timeline' | 'meals'>
         value={view}
         onChange={setView}
@@ -152,55 +170,85 @@ function Meals({ meals, targets, split, todayCarb, today, reload }: { meals: Mea
           { value: 'meals', label: 'Meal cards' },
         ]}
       />
-      {view === 'timeline' && <DayTimeline groups={groups} dayType={day} split={split} />}
+      {view === 'timeline' && (
+        <>
+          <DayTimeline groups={groups} dayType={day} day={resolved} weekday={weekday} workout={workout} timing={timing} />
+          {routine ? (
+            <RoutineEditor blocks={blocks} reload={reload} />
+          ) : (
+            <div className="flex justify-center">
+              <button type="button" onClick={() => setRoutine(true)} className="inline-flex items-center gap-1.5 rounded-full border border-line px-4 py-2 text-sm font-semibold text-dim hover:text-text">
+                <Clock size={15} /> Edit my routine
+              </button>
+            </div>
+          )}
+        </>
+      )}
       {view === 'meals' && (
         <>
-      <div className="space-y-3 lg:grid lg:grid-cols-2 lg:items-start lg:gap-3 lg:space-y-0">
-        {groups.map((g, i) => {
-          const [title, sub] = g.name.includes(':') ? [g.name.slice(0, g.name.indexOf(':')), g.name.slice(g.name.indexOf(':') + 1).trim()] : [g.name, '']
-          return (
-            <motion.section key={g.name} className="card" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04 }}>
-              <div className="flex items-center gap-3 border-b border-line px-4 py-3">
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/25 text-xs font-bold text-dim">{i + 1}</span>
-                <div className="min-w-0">
-                  <p className="font-semibold">{title}</p>
-                  {sub && <p className="text-xs text-dim">{sub}</p>}
-                </div>
-              </div>
-              <ul className="divide-y divide-line">
-                {g.items.map((m) => (
-                  <li key={m.id}>
-                    <button type="button" onClick={() => setEditing(m)} className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left text-sm hover:bg-white/5 [li:last-child>&]:rounded-b-[20px]">
-                      <span>{m.food}</span>
-                      <span className="rounded-full bg-white/5 px-2.5 py-0.5 text-xs font-semibold tabular-nums">{m.amount === null ? '—' : Number(m.amount)}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </motion.section>
-          )
-        })}
-      </div>
-      <div className="flex justify-center pt-1">
-        <GlowButton onClick={() => setEditing({ day_type: day })}>
-          <Plus size={16} /> Add food
-        </GlowButton>
-      </div>
+          <div className="space-y-3 lg:grid lg:grid-cols-2 lg:items-start lg:gap-3 lg:space-y-0">
+            {groups.map((g, i) => {
+              const [title, sub] = g.name.includes(':') ? [g.name.slice(0, g.name.indexOf(':')), g.name.slice(g.name.indexOf(':') + 1).trim()] : [g.name, '']
+              const m = macrosOf(g.items, foods)
+              const t = timingFor(g.name)
+              return (
+                <motion.section key={g.name} className="card" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04 }}>
+                  <div className="flex items-center gap-3 border-b border-line px-4 py-3">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/25 text-xs font-bold text-dim">{i + 1}</span>
+                    <div className="min-w-0 flex-1">
+                      <p className="font-semibold">{title}</p>
+                      {sub && <p className="text-xs text-dim">{sub}</p>}
+                      <button type="button" onClick={() => setWhen({ dayType: day, meal: g.name, timing: t })} className="mt-0.5 inline-flex items-center gap-1 text-xs text-mint">
+                        <Clock size={11} /> {t ? timingLabel(t.anchor, t.offset_min, t.clock) : 'Set a time'}
+                      </button>
+                    </div>
+                    <span className="shrink-0 text-right text-xs tabular-nums text-dim">
+                      <span className="block font-semibold text-text">{fmtInt(m.kcal)} kcal</span>
+                      {fmtInt(m.protein)}P
+                    </span>
+                  </div>
+                  <ul className="divide-y divide-line">
+                    {g.items.map((it) => {
+                      const swaps = swapsFor(it.food, foods)
+                      return (
+                        <li key={it.id}>
+                          <button type="button" onClick={() => setEditing(it)} className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left text-sm hover:bg-white/5 [li:last-child>&]:rounded-b-[20px]">
+                            <span className="min-w-0">
+                              <span className="block">{it.food}</span>
+                              {swaps.length > 0 && <span className="block truncate text-xs text-dim">Swap: {swaps.slice(0, 3).map((s) => s.split(' (')[0]).join(', ')}</span>}
+                            </span>
+                            <span className="shrink-0 rounded-full bg-white/5 px-2.5 py-0.5 text-xs font-semibold tabular-nums">{it.amount === null ? '—' : Number(it.amount)}</span>
+                          </button>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </motion.section>
+              )
+            })}
+          </div>
+          <div className="flex justify-center pt-1">
+            <GlowButton onClick={() => setEditing({ day_type: day })}>
+              <Plus size={16} /> Add food
+            </GlowButton>
+          </div>
         </>
       )}
       <EditSheet
         open={editing !== null}
         title={editing?.id ? 'Edit food' : 'Add food'}
         fields={[
-          { key: 'food', label: 'Food', type: 'text' },
+          { key: 'food', label: 'Food', type: 'select', options: [...new Set([...foods.map((f) => f.name), editing?.food ?? ''].filter(Boolean))].concat('New food…') },
+          { key: 'new_food', label: 'New food name (if “New food…”)', type: 'text', placeholder: 'Greek yogurt' },
           { key: 'amount', label: 'Amount', type: 'number', step: '0.5' },
           { key: 'meal', label: 'Meal', type: 'select', options: [...new Set([...groups.map((g) => g.name), editing?.meal ?? ''].filter(Boolean))].concat('New meal…') },
-          { key: 'new_meal', label: 'New meal name (if “New meal…”)', type: 'text', placeholder: 'Meal 9: late snack' },
-          { key: 'day_type', label: 'Day type', type: 'select', options: DAY_TYPES },
+          { key: 'new_meal', label: 'New meal name (if “New meal…”)', type: 'text', placeholder: 'Meal 6: late snack' },
+          { key: 'day_type', label: 'Day type', type: 'select', options: types },
           { key: 'sort_order', label: 'Order', type: 'number', step: '1' },
         ]}
         initial={{
-          food: str(editing?.food),
+          food: editing?.food ?? foods[0]?.name ?? 'New food…',
+          new_food: '',
           amount: str(editing?.amount),
           meal: editing?.meal ?? groups[0]?.name ?? 'New meal…',
           new_meal: '',
@@ -209,9 +257,11 @@ function Meals({ meals, targets, split, todayCarb, today, reload }: { meals: Mea
         }}
         onClose={() => setEditing(null)}
         onSave={async (v) => {
-          const food = textOrNull(v.food)
+          const food = v.food === 'New food…' ? textOrNull(v.new_food) : textOrNull(v.food)
           if (!food) throw new Error('Name the food')
           const meal = v.meal === 'New meal…' ? textOrNull(v.new_meal) : textOrNull(v.meal)
+          // new foods join the library (macros can be added on the Foods tab)
+          if (!foods.some((f) => f.name.toLowerCase() === food.toLowerCase())) must(await supabase.from('foods').insert({ name: food }))
           const row = { food, amount: numOrNull(v.amount), meal, day_type: String(v.day_type), sort_order: numOrNull(v.sort_order) }
           if (editing?.id) must(await supabase.from('meal_items').update(row).eq('id', editing.id))
           else must(await supabase.from('meal_items').insert(row))
@@ -226,24 +276,38 @@ function Meals({ meals, targets, split, todayCarb, today, reload }: { meals: Mea
             : undefined
         }
       />
+      <MealTimingSheet target={when} onClose={() => setWhen(null)} reload={reload} />
     </>
   )
 }
 
-function Targets({ targets, reload }: { targets: Target[]; reload: () => void }) {
-  const [editing, setEditing] = useState<Target | null>(null)
-  const ordered = DAY_TYPES.map((d) => targets.find((t) => t.day_type === d)).filter((t): t is Target => Boolean(t))
+/** Day types: name them whatever you like, each with its own targets. */
+function Targets({ data, reload }: { data: Data; reload: () => void }) {
+  const { targets, split } = data
+  const [editing, setEditing] = useState<Partial<Target> | null>(null)
+  const ordered = orderedTypes(targets)
+  const usedOn = (t: string) => split.filter((d) => d.carb_day === t).map((d) => d.day.slice(0, 3))
   return (
     <>
       <div className="space-y-3 lg:grid lg:grid-cols-3 lg:gap-3 lg:space-y-0">
         {ordered.map((t) => (
           <button key={t.day_type} type="button" onClick={() => setEditing(t)} className="card block w-full p-4 text-left">
             <div className="flex items-center justify-between">
-              <p className="font-display text-lg font-bold">{t.day_type} day</p>
-              <p className="font-display text-2xl font-bold text-chrome glow-text">{fmtInt(t.kcal)}<span className="ml-1 text-xs text-dim">kcal</span></p>
+              <div>
+                <p className="font-display text-lg font-bold">{t.day_type} day</p>
+                <p className="text-xs text-dim">{usedOn(t.day_type).join(' · ') || 'Not on your week yet'}</p>
+              </div>
+              <p className="font-display text-2xl font-bold text-chrome glow-text">
+                {fmtInt(t.kcal)}
+                <span className="ml-1 text-xs text-dim">kcal</span>
+              </p>
             </div>
             <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-              {[['Protein', t.protein_g], ['Carbs', t.carbs_g], ['Fat', t.fat_g]].map(([l, v]) => (
+              {[
+                ['Protein', t.protein_g],
+                ['Carbs', t.carbs_g],
+                ['Fat', t.fat_g],
+              ].map(([l, v]) => (
                 <div key={l as string} className="rounded-xl bg-white/5 py-2">
                   <p className="text-[11px] uppercase tracking-wider text-dim">{l}</p>
                   <p className="font-semibold">{fmtInt(v as number | null)} g</p>
@@ -253,112 +317,67 @@ function Targets({ targets, reload }: { targets: Target[]; reload: () => void })
           </button>
         ))}
       </div>
-      <p className="hidden text-center text-xs text-dim sm:block">Targets don’t recalculate from foods. Edit them here when the plan changes.</p>
+      <div className="flex justify-center pt-1">
+        <GlowButton onClick={() => setEditing({})}>
+          <Plus size={16} /> Add day type
+        </GlowButton>
+      </div>
+      <p className="hidden text-center text-xs text-dim sm:block">Pick which day type each weekday uses on the Training tab.</p>
       <EditSheet
         open={editing !== null}
-        title={editing ? `${editing.day_type} day targets` : ''}
+        title={editing?.day_type ? `${editing.day_type} day` : 'New day type'}
         fields={[
+          { key: 'name', label: 'Name', type: 'text', placeholder: 'Training' },
           { key: 'kcal', label: 'Calories', type: 'number', step: '1' },
           { key: 'protein_g', label: 'Protein (g)', type: 'number', step: '1' },
           { key: 'carbs_g', label: 'Carbs (g)', type: 'number', step: '1' },
           { key: 'fat_g', label: 'Fat (g)', type: 'number', step: '1' },
+          { key: 'sort_order', label: 'Order', type: 'number', step: '1' },
         ]}
-        initial={{ kcal: str(editing?.kcal), protein_g: str(editing?.protein_g), carbs_g: str(editing?.carbs_g), fat_g: str(editing?.fat_g) }}
+        initial={{
+          name: str(editing?.day_type),
+          kcal: str(editing?.kcal),
+          protein_g: str(editing?.protein_g),
+          carbs_g: str(editing?.carbs_g),
+          fat_g: str(editing?.fat_g),
+          sort_order: str(editing?.sort_order ?? ordered.length + 1),
+        }}
         onClose={() => setEditing(null)}
         onSave={async (v) => {
-          if (!editing) return
-          must(await supabase.from('targets').update({ kcal: numOrNull(v.kcal), protein_g: numOrNull(v.protein_g), carbs_g: numOrNull(v.carbs_g), fat_g: numOrNull(v.fat_g) }).eq('day_type', editing.day_type))
+          const name = textOrNull(v.name)
+          if (!name) throw new Error('Name the day type')
+          const nums = { kcal: numOrNull(v.kcal), protein_g: numOrNull(v.protein_g), carbs_g: numOrNull(v.carbs_g), fat_g: numOrNull(v.fat_g), sort_order: numOrNull(v.sort_order) }
+          const old = editing?.day_type
+          if (old) {
+            if (name !== old && targets.some((t) => t.day_type === name)) throw new Error('That name is taken')
+            must(await supabase.from('targets').update({ day_type: name, ...nums }).eq('day_type', old))
+            if (name !== old) {
+              // rename everywhere the day type is used
+              must(await supabase.from('meal_items').update({ day_type: name }).eq('day_type', old))
+              must(await supabase.from('meal_timing').update({ day_type: name }).eq('day_type', old))
+              must(await supabase.from('training_split').update({ carb_day: name }).eq('carb_day', old))
+            }
+          } else {
+            if (targets.some((t) => t.day_type === name)) throw new Error('That name is taken')
+            must(await supabase.from('targets').insert({ day_type: name, ...nums }))
+          }
           reload()
         }}
+        onDelete={
+          editing?.day_type
+            ? async () => {
+                const t = editing.day_type as string
+                if (split.some((d) => d.carb_day === t)) throw new Error(`Still used on ${usedOn(t).join(', ')}. Change those days on the Training tab first.`)
+                must(await supabase.from('meal_items').delete().eq('day_type', t))
+                must(await supabase.from('meal_timing').delete().eq('day_type', t))
+                must(await supabase.from('targets').delete().eq('day_type', t))
+                reload()
+              }
+            : undefined
+        }
       />
     </>
   )
 }
 
-function nyMinutes() {
-  const p = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(new Date())
-  const g = (t: string) => Number(p.find((x) => x.type === t)?.value ?? 0)
-  return g('hour') * 60 + g('minute')
-}
-
-type Slot = { time: string; title?: string; detail?: string; kind: 'routine' | 'meal' | 'lift' | 'club'; meal?: { name: string; items: MealItem[] } }
-
-/** Minutes after midnight for sorting the timeline; word times sit at their usual spot. */
-function minutes(s: string) {
-  const m = /(\d+):(\d+) (AM|PM)/.exec(s)
-  if (m) return ((Number(m[1]) % 12) + (m[3] === 'PM' ? 12 : 0)) * 60 + Number(m[2])
-  if (s.startsWith('After class')) return 15 * 60 + 15
-  if (s.startsWith('After office')) return 15 * 60 + 30
-  if (s.startsWith('Until')) return 15 * 60 + 45
-  return 0
-}
-
-/**
- * Jerry's regular school day with the selected day type's meals slotted in, as a reference.
- * Meals fill the slots in the order they appear in the plan.
- */
-function DayTimeline({ groups, dayType, split }: { groups: { name: string; items: MealItem[] }[]; dayType: DayType; split: SplitDay[] }) {
-  const weekday = todayName()
-  const rest = dayType === 'Rest'
-  const lift = split.find((d) => d.day === weekday)?.workout ?? 'Lift'
-  const meal = (i: number): Slot[] => (groups[i] ? [{ time: '', kind: 'meal', meal: groups[i] }] : [])
-  const at = (time: string, slots: Slot[]) => slots.map((s) => ({ ...s, time }))
-  const list: Slot[] = [
-    { time: weekday === 'Thursday' ? '6:10 AM' : '6:20 AM', title: 'Wake · weigh in', detail: rest ? '30 min fasted cardio' : '30 min zone 1–2 cardio', kind: 'routine' },
-    ...at('~6:55 AM', meal(0)),
-    ...at('12:00 PM', meal(1)),
-    ...(rest
-      ? [...at('~3:30 PM', meal(2)), ...at('~6:30 PM', meal(3)), ...at('~9:45 PM', meal(4))]
-      : [...at('After class', meal(2)), { time: 'Until 5:30 PM', title: 'Athletics', kind: 'routine' as const }, { time: '5:50 PM', title: lift, detail: 'about an hour', kind: 'lift' as const }, ...at('~7:00 PM', meal(3)), ...at('~9:45 PM', meal(4))]),
-    { time: '8:00 PM', title: 'Study hall', detail: 'until 9:30, or until work is done', kind: 'routine' },
-    { time: '10:45 PM', title: 'Lights out', detail: 'by 11:30 at the latest', kind: 'routine' },
-  ]
-  const slots = list.sort((a, b) => minutes(a.time) - minutes(b.time))
-  // What's happening right now (New York time): the last slot that has started. Re-checked every 30 s.
-  const [nowMin, setNowMin] = useState(nyMinutes)
-  useEffect(() => {
-    const id = setInterval(() => setNowMin(nyMinutes()), 30000)
-    return () => clearInterval(id)
-  }, [])
-  let current = -1
-  slots.forEach((s, i) => {
-    if (minutes(s.time) <= nowMin) current = i
-  })
-  const dot: Record<Slot['kind'], string> = {
-    routine: 'bg-white/30',
-    meal: 'bg-chrome shadow-[0_0_10px_rgb(255_255_255_/_0.6)]',
-    lift: 'bg-chrome shadow-[0_0_10px_rgb(255_255_255_/_0.6)]',
-    club: 'bg-white/60',
-  }
-  return (
-    <section className="card p-4">
-      <p className="mb-3 hidden text-xs text-dim sm:block">
-        {weekday} · {dayType} day · your usual times
-      </p>
-      <ol className="relative ml-1.5 space-y-3.5 border-l border-line pl-5">
-        {slots.map((s, i) => (
-          <li key={i} className={`relative transition-opacity ${current >= 0 && i < current ? 'opacity-45' : ''}`}>
-            {i === current && <span className="absolute -left-[25px] top-1.5 h-2.5 w-2.5 animate-ping rounded-full bg-mint/70" />}
-            <span className={`absolute -left-[25px] top-1.5 h-2.5 w-2.5 rounded-full ${i === current ? 'bg-mint shadow-[0_0_12px_rgb(159_245_208_/_0.9)]' : dot[s.kind]}`} />
-            <p className={`text-[11px] font-semibold uppercase tracking-widest ${i === current ? 'text-mint' : 'text-dim'}`}>
-              {s.time}
-              {i === current && <span className="ml-2 rounded-full bg-mint/15 px-1.5 py-0.5 text-[10px] text-mint">Now</span>}
-            </p>
-            {s.meal ? (
-              <>
-                <p className={`font-semibold ${i === current ? 'text-mint' : ''}`}>{s.meal.name.split(':')[0]}</p>
-                <p className="text-sm text-dim">{s.meal.items.map((m) => `${m.food.split(' (')[0]}${m.amount !== null ? ` ${Number(m.amount)}` : ''}`).join(' · ')}</p>
-                {s.meal.name.includes(':') && <p className="hidden text-xs text-dim/80 sm:block">{s.meal.name.slice(s.meal.name.indexOf(':') + 1).trim()}</p>}
-              </>
-            ) : (
-              <>
-                <p className={`font-semibold ${i === current ? 'text-mint' : ''}`}>{s.title}</p>
-                {s.detail && <p className="text-sm text-dim">{s.detail}</p>}
-              </>
-            )}
-          </li>
-        ))}
-      </ol>
-    </section>
-  )
-}
+export { WEEK }

@@ -2,33 +2,17 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Bike, Check, ChevronLeft, ChevronRight, Minus, Play, Plus, SkipForward, Timer, X } from 'lucide-react'
 import { must, supabase } from '../lib/supabase'
-import type { Lift, LiftSet } from '../lib/supabase'
-import { todayISO } from '../lib/format'
+import type { Lift, LiftSet, Session, SplitDay } from '../lib/supabase'
+import { liftsForSession } from '../lib/plan'
+import { todayISO, todayName } from '../lib/format'
 import { chrome } from '../lib/sound'
 import { celebrate } from './Flair'
 import { buzz } from './Fidgets'
 
-/** Which lifts belong to which session, matching the "Days" field on each lift. */
-export const SESSIONS = [
-  { key: 'push', label: 'Push', match: 'push' },
-  { key: 'pull', label: 'Pull', match: 'pull' },
-  { key: 'sal', label: 'Shoulders + Legs', match: 'sal' },
-  { key: 'sat', label: 'Abs + Legs', match: 'sat' },
-] as const
-type SessionKey = (typeof SESSIONS)[number]['key']
-
-/** Today's session from your split (Sun/Thu Push, Mon/Fri Pull, Tue SAL, Sat Abs + Legs, Wed rest). */
-export function todaysSession(): SessionKey | null {
-  const day = new Date(`${todayISO()}T12:00:00Z`).getUTCDay()
-  return (['push', 'pull', 'sal', null, 'push', 'pull', 'sat'] as const)[day]
-}
-
-export function liftsFor(lifts: Lift[], key: SessionKey) {
-  const m = SESSIONS.find((s) => s.key === key)!.match
-  return lifts.filter((l) => {
-    const d = (l.days ?? '').toLowerCase()
-    return d.includes(m) || d.includes('every')
-  })
+/** Today's session from the split (null on rest days). */
+export function todaysSession(sessions: Session[], split: SplitDay[]): Session | null {
+  const w = split.find((d) => d.day === todayName())?.workout
+  return sessions.find((s) => s.name === w) ?? null
 }
 
 type SetRow = { weight: string; reps: string; done: boolean }
@@ -40,9 +24,10 @@ function playRestDone() {
 }
 
 /** Full-screen, big-button lift logger for the gym. */
-export function GymMode({ lifts, sets, onClose, onSaved }: { lifts: Lift[]; sets: LiftSet[]; onClose: () => void; onSaved: () => void }) {
-  const [session, setSession] = useState<SessionKey>(todaysSession() ?? 'push')
-  const list = useMemo(() => liftsFor(lifts, session), [lifts, session])
+export function GymMode({ lifts, sets, sessions, split, onClose, onSaved }: { lifts: Lift[]; sets: LiftSet[]; sessions: Session[]; split: SplitDay[]; onClose: () => void; onSaved: () => void }) {
+  const [session, setSession] = useState<number | null>(() => (todaysSession(sessions, split) ?? sessions[0])?.id ?? null)
+  const current = sessions.find((s) => s.id === session)
+  const list = useMemo(() => (current ? liftsForSession(lifts, current) : []), [lifts, current])
   const [idx, setIdx] = useState(0)
   const [rows, setRows] = useState<Record<number, SetRow[]>>({})
   const [saved, setSaved] = useState<Set<number>>(new Set())
@@ -153,14 +138,14 @@ export function GymMode({ lifts, sets, onClose, onSaved }: { lifts: Lift[]; sets
       {/* top bar */}
       <div className="flex items-center justify-between gap-3 px-4 pb-2 pt-3">
         <div className="no-scrollbar -my-2 flex gap-1.5 overflow-x-auto py-2">
-          {SESSIONS.map((s) => (
+          {sessions.map((s) => (
             <button
-              key={s.key}
+              key={s.id}
               type="button"
-              onClick={() => setSession(s.key)}
-              className={`pill whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold ${s.key === session ? 'glow-btn chrome-fill text-chrome-ink' : 'border border-line text-dim'}`}
+              onClick={() => setSession(s.id)}
+              className={`pill whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold ${s.id === session ? 'glow-btn chrome-fill text-chrome-ink' : 'border border-line text-dim'}`}
             >
-              {s.label}
+              {s.name}
             </button>
           ))}
         </div>

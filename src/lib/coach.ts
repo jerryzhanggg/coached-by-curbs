@@ -5,7 +5,10 @@ import { MIN_WEIGH_INS } from './weeks'
 /** Cut targets: lose 0.5–1% of body weight per week. */
 export const CUT = { fast: -0.01, good: -0.005, slow: -0.0025 }
 /** From the plan sheet: 12,000 steps a day, every day. */
-export const STEP_GOAL = 12000
+export let STEP_GOAL = 12000
+export function setStepGoal(n: number | null | undefined) {
+  if (n && n > 0) STEP_GOAL = n
+}
 
 export type CoachChange = { day_type: DayType; carbs_before: number; carbs_after: number; kcal_before: number; kcal_after: number }
 export type CoachChangeRow = { id: number; created_at: string; summary: string; changes: CoachChange[]; undone: boolean }
@@ -103,8 +106,11 @@ export function smartCoach(weeks: Week[], targets: Target[], history: CoachChang
     }
   }
   const gaining = r > 0.0025
-  const deltas: { day_type: DayType; carbs: number }[] = [{ day_type: 'Medium', carbs: -25 }]
-  if (gaining && carbs('High') > 100) deltas.push({ day_type: 'High', carbs: -25 })
+  const has = (d: DayType) => targets.some((t) => t.day_type === d)
+  // your everyday training type (Medium if you have it, otherwise the type with the most carbs)
+  const main = has('Medium') ? 'Medium' : ([...targets].sort((a, b) => Number(b.carbs_g ?? 0) - Number(a.carbs_g ?? 0))[0]?.day_type ?? 'Medium')
+  const deltas: { day_type: DayType; carbs: number }[] = [{ day_type: main, carbs: -25 }]
+  if (gaining && has('High') && main !== 'High' && carbs('High') > 100) deltas.push({ day_type: 'High', carbs: -25 })
   const label = gaining ? 'Cut 25 g carbs on Medium + High' : 'Cut 25 g carbs on Medium days'
   return {
     title: gaining ? 'Weight is going up: time to adjust' : 'Two slow weeks: time to adjust',

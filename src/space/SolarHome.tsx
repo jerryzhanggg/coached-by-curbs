@@ -43,8 +43,7 @@ const TITLES: Record<BodyKey, string> = {
   progress: 'Progress',
   lifts: 'Lifts',
   training: 'Training',
-  meals: 'Meals',
-  targets: 'Targets',
+  meals: 'Plan',
 }
 
 /** The Home screen as a solar system: tap the ship or a planet to open its panel. */
@@ -205,7 +204,7 @@ function Row({ left, right }: { left: ReactNode; right: ReactNode }) {
 
 function Big({ items }: { items: [string, string][] }) {
   return (
-    <div className="mb-4 grid grid-cols-3 gap-2">
+    <div className={`mb-4 grid gap-2 ${items.length > 3 ? "grid-cols-4" : "grid-cols-3"}`}>
       {items.map(([v, l]) => (
         <div key={l} className="rounded-xl border border-line bg-white/5 p-2.5">
           <p className="font-display text-lg font-bold">{v}</p>
@@ -284,7 +283,7 @@ function PlanetPanel({ k, data }: { k: Exclude<BodyKey, 'ship'>; data: Data }) {
       </>
     )
   }
-  if (k === 'meals') {
+  {
     const groups: { name: string; foods: string[] }[] = []
     for (const m of data.meals.filter((x) => x.day_type === dayType)) {
       const name = (m.meal ?? 'Other').split(':')[0]
@@ -295,26 +294,14 @@ function PlanetPanel({ k, data }: { k: Exclude<BodyKey, 'ship'>; data: Data }) {
     }
     return (
       <>
-        <Big items={[[fmtInt(target?.kcal), 'kcal'], [`${fmtInt(target?.protein_g)}g`, 'protein'], [`${fmtInt(target?.carbs_g)}g`, 'carbs']]} />
-        <p className="mb-2 text-sm text-dim">{dayType} day</p>
+        <p className="mb-2 text-sm text-dim">Today is a {dayType} day</p>
+        <Big items={[[fmtInt(target?.kcal), 'kcal'], [`${fmtInt(target?.protein_g)}g`, 'protein'], [`${fmtInt(target?.carbs_g)}g`, 'carbs'], [`${fmtInt(target?.fat_g)}g`, 'fat']]} />
         {groups.map((g) => (
           <Row key={g.name} left={<span className="font-semibold">{g.name}</span>} right={<span className="block max-w-[200px] truncate text-right text-xs">{g.foods.join(' · ')}</span>} />
         ))}
-        {open('/plan?tab=meals', 'Open meals')}
+        {open('/plan?tab=meals', 'Open plan')}
       </>
     )
   }
-  // targets
-  const order: DayType[] = ['High', 'Medium', 'Rest']
-  return (
-    <>
-      <p className="mb-2 text-sm text-dim">Today is a {dayType} day</p>
-      <Big items={[[fmtInt(target?.kcal), 'kcal'], [`${fmtInt(target?.protein_g)}g`, 'protein'], [`${fmtInt(target?.fat_g)}g`, 'fat']]} />
-      {order.map((d) => {
-        const t = data.targets.find((x) => x.day_type === d)
-        return <Row key={d} left={<span className={d === dayType ? 'font-semibold text-chrome' : ''}>{d}</span>} right={`${fmtInt(t?.kcal)} kcal · ${fmtInt(t?.protein_g)}P ${fmtInt(t?.carbs_g)}C ${fmtInt(t?.fat_g)}F`} />
-      })}
-      {open('/plan?tab=targets', 'Open targets')}
-    </>
-  )
+  return null
 }

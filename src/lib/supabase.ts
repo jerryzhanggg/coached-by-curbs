@@ -9,7 +9,8 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true },
 })
 
-export type DayType = 'High' | 'Medium' | 'Rest'
+/** A user-defined day type, e.g. High / Medium / Rest or Training / Rest. */
+export type DayType = string
 
 export type LogRow = {
   id: number
@@ -57,10 +58,27 @@ export type MealItem = {
   sort_order: number | null
 }
 
-export type Target = { day_type: DayType; kcal: number | null; protein_g: number | null; carbs_g: number | null; fat_g: number | null }
+export type Target = { sort_order?: number | null; day_type: DayType; kcal: number | null; protein_g: number | null; carbs_g: number | null; fat_g: number | null }
 
 /** Throws the Supabase error so callers can show it, otherwise returns the rows. */
 export function must<T>(res: { data: T | null; error: { message: string } | null }): T {
   if (res.error) throw new Error(res.error.message)
   return res.data as T
 }
+
+export type RoutineBlock = {
+  id: number
+  title: string
+  detail: string | null
+  kind: 'wake' | 'routine' | 'lift' | 'sleep'
+  anchor: 'clock' | 'wake' | 'lift'
+  clock: string | null
+  offset_min: number
+  days: string[]
+  only_on: 'any' | 'training' | 'rest'
+  sort_order: number | null
+}
+export type MealTiming = { id: number; day_type: string; meal: string; anchor: 'clock' | 'wake' | 'lift' | 'bed'; offset_min: number; clock: string | null }
+export type Food = { id: number; name: string; unit: string | null; kcal: number | null; protein_g: number | null; carbs_g: number | null; fat_g: number | null; swap_group: string | null }
+export type Session = { id: number; name: string; code: string | null; sort_order: number | null }
+export type Settings = { id: number; height_in: number | null; units: 'lb' | 'kg'; tz: string; goal: 'cut' | 'maintain' | 'bulk'; step_goal: number | null; onboarded: boolean }

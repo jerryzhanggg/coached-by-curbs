@@ -6,7 +6,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 
-export type BodyKey = 'ship' | 'log' | 'progress' | 'lifts' | 'training' | 'meals' | 'targets'
+export type BodyKey = 'ship' | 'log' | 'progress' | 'lifts' | 'training' | 'meals'
 
 /** How a planet reflects your progress: bigger, brighter, and flaring after a big moment. */
 export type Boost = { scale?: number; glow?: number; flare?: boolean }
@@ -18,8 +18,7 @@ export const PLANETS: PlanetDef[] = [
   { key: 'progress', name: 'Progress', tint: '#9ff5d0', deep: '#1d4a3e', kind: 'ice', r: 1.2, orbit: 10.5, speed: 0.27, moons: 1 },
   { key: 'lifts', name: 'Lifts', tint: '#e3e6ea', deep: '#3a3f46', kind: 'gas', r: 1.45, orbit: 14, speed: 0.2, ring: true },
   { key: 'training', name: 'Training', tint: '#9aa6b4', deep: '#1c2129', kind: 'rock', r: 1.1, orbit: 17.5, speed: 0.15 },
-  { key: 'meals', name: 'Meals', tint: '#d9ccb4', deep: '#2b241a', kind: 'gas', r: 1.3, orbit: 21, speed: 0.11, moons: 2 },
-  { key: 'targets', name: 'Targets', tint: '#b9c8da', deep: '#1a2230', kind: 'ice', r: 0.95, orbit: 24.5, speed: 0.08 },
+  { key: 'meals', name: 'Plan', tint: '#d9ccb4', deep: '#2b241a', kind: 'gas', r: 1.3, orbit: 21, speed: 0.11, moons: 2 },
 ]
 
 // ---------- helpers ----------

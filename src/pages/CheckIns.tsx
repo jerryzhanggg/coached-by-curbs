@@ -1,3 +1,4 @@
+import { settings } from '../lib/settings'
 import { chrome } from '../lib/sound'
 import { celebrate } from '../components/Flair'
 import { useEffect, useMemo, useState } from 'react'
@@ -286,7 +287,7 @@ function CheckInSheet({
     weight: String(existing?.weight_lb ?? logFor(date)?.weight_lb ?? logFor(todayISO())?.weight_lb ?? ''),
     waist: String(existing?.waist_in ?? logFor(date)?.waist_in ?? recentWaist ?? ''),
     neck: String(existing?.neck_in ?? previous?.neck_in ?? ''),
-    height: String(existing?.height_in ?? previous?.height_in ?? 67),
+    height: String(existing?.height_in ?? previous?.height_in ?? settings().height_in ?? 67),
     manual: String(existing?.manual_bf ?? ''),
   })
   const [files, setFiles] = useState<Partial<Record<Angle, File>>>({})
@@ -325,7 +326,7 @@ function CheckInSheet({
         weight_lb: num(form.weight),
         waist_in: num(form.waist),
         neck_in: num(form.neck),
-        height_in: num(form.height) ?? 67,
+        height_in: num(form.height) ?? settings().height_in ?? 67,
         manual_bf: num(form.manual),
         ...paths,
       }

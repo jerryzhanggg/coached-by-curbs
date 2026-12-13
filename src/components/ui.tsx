@@ -230,7 +230,7 @@ export function EditSheet({
   )
 }
 
-function FieldInput({ field, value, onChange }: { field: Field; value: string | boolean | undefined; onChange: (v: string | boolean) => void }) {
+export function FieldInput({ field, value, onChange }: { field: Field; value: string | boolean | undefined; onChange: (v: string | boolean) => void }) {
   const base = 'w-full rounded-xl border border-line bg-ink/70 px-3 py-2.5 outline-none focus:border-white/50 focus:shadow-[0_0_0_3px_rgb(255_255_255_/_0.1)]'
   if (field.type === 'checkbox')
     return (

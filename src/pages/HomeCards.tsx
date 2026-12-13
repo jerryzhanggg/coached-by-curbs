@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Dumbbell } from 'lucide-react'
-import { todaysSession } from '../components/GymMode'
 import { motion } from 'framer-motion'
 import { Sparkles } from 'lucide-react'
 import { must, supabase } from '../lib/supabase'
@@ -181,7 +180,7 @@ export default function HomeCards({ compact = false }: { compact?: boolean }) {
           <h1 className="font-display text-3xl font-bold lg:text-4xl"><RevealText text="Hey Jerry" /></h1>
         </div>
         <div className="flex gap-2">
-          {todaysSession() && (
+          {today?.workout && today.workout !== 'Rest' && (
             <button type="button" onClick={() => navigate('/lifts?gym=1')} aria-label="Gym mode" className="pill grid h-10 w-10 place-items-center rounded-full border border-line text-dim hover:text-text">
               <Dumbbell size={18} />
             </button>

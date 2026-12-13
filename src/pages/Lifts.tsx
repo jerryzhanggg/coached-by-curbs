@@ -6,13 +6,13 @@ import { GymMode } from '../components/GymMode'
 import { must, supabase } from '../lib/supabase'
 import { chrome } from '../lib/sound'
 import { celebrate } from '../components/Flair'
-import type { Lift, LiftSet } from '../lib/supabase'
+import type { Lift, LiftSet, Session, SplitDay } from '../lib/supabase'
+import { liftsForSession } from '../lib/plan'
 import { isOwnVideo, todayISO } from '../lib/format'
 import { EditSheet, GlowButton, Loading, PageTitle, numOrNull, str, textOrNull, useData } from '../components/ui'
 import type { Field } from '../components/ui'
 import { Sparkline } from '../components/TrendChart'
 
-const CHIPS = ['All', 'Push', 'Pull', 'SAL'] as const
 
 const LIFT_FIELDS: Field[] = [
   { key: 'exercise', label: 'Exercise', type: 'text' },
@@ -33,13 +33,18 @@ const SET_FIELDS: Field[] = [
 ]
 
 async function load() {
-  const [lifts, sets] = await Promise.all([supabase.from('lifts').select('*').order('sort_order'), supabase.from('lift_sets').select('*').order('date')])
-  return { lifts: must<Lift[]>(lifts), sets: must<LiftSet[]>(sets) }
+  const [lifts, sets, sessions, split] = await Promise.all([
+    supabase.from('lifts').select('*').order('sort_order'),
+    supabase.from('lift_sets').select('*').order('date'),
+    supabase.from('sessions').select('*').order('sort_order'),
+    supabase.from('training_split').select('*').order('sort_order'),
+  ])
+  return { lifts: must<Lift[]>(lifts), sets: must<LiftSet[]>(sets), sessions: must<Session[]>(sessions), split: must<SplitDay[]>(split) }
 }
 
 export default function Lifts() {
   const { data, error, reload } = useData(load)
-  const [chip, setChip] = useState<(typeof CHIPS)[number]>('All')
+  const [chip, setChip] = useState<string>('All')
   const [editing, setEditing] = useState<Partial<Lift> | null>(null)
   const [logging, setLogging] = useState<Lift | null>(null)
   const [params, setParams] = useSearchParams()
@@ -47,10 +52,9 @@ export default function Lifts() {
   const setGym = (on: boolean) => setParams(on ? { gym: '1' } : {}, { replace: true })
   if (!data) return <Loading error={error} />
 
-  const shown = data.lifts.filter((l) => {
-    const d = (l.days ?? '').toLowerCase()
-    return chip === 'All' || d.includes(chip.toLowerCase()) || d.includes('every')
-  })
+  const chips = ['All', ...data.sessions.map((s) => s.name)]
+  const chosen = data.sessions.find((s) => s.name === chip)
+  const shown = chosen ? liftsForSession(data.lifts, chosen) : data.lifts
 
   return (
     <div>
@@ -68,9 +72,9 @@ export default function Lifts() {
       >
         Lifts
       </PageTitle>
-      <AnimatePresence>{gym && <GymMode lifts={data.lifts} sets={data.sets} onClose={() => setGym(false)} onSaved={reload} />}</AnimatePresence>
+      <AnimatePresence>{gym && <GymMode lifts={data.lifts} sets={data.sets} sessions={data.sessions} split={data.split} onClose={() => setGym(false)} onSaved={reload} />}</AnimatePresence>
       <div className="no-scrollbar -mx-3 -mt-3 mb-1 flex gap-2 overflow-x-auto px-3 pb-3 pt-3">
-        {CHIPS.map((c) => (
+        {chips.map((c) => (
           <button key={c} type="button" onClick={() => setChip(c)} className={`pill rounded-full px-4 py-1.5 text-sm font-semibold ${c === chip ? 'glow-btn chrome-fill text-chrome-ink' : 'border border-line text-dim'}`}>
             {c}
           </button>

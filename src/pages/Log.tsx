@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Camera, Moon } from 'lucide-react'
 import { must, supabase } from '../lib/supabase'
 import type { LogRow } from '../lib/supabase'
-import { fmt, fmtInt, niceDate, todayISO } from '../lib/format'
+import { fmt, fmtInt, getTZ, niceDate, todayISO } from '../lib/format'
 import { EditSheet, Loading, PageTitle, GlowButton, numOrNull, str, textOrNull, useData } from '../components/ui'
 import type { Field, Values } from '../components/ui'
 
@@ -73,7 +73,7 @@ const SLEEP_FIELDS: Field[] = [
 
 /** Which day tonight's sleep counts toward: the morning you wake up (after midnight, that's today). */
 function sleepDate() {
-  const hour = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', hourCycle: 'h23' }).format(new Date()))
+  const hour = Number(new Intl.DateTimeFormat('en-US', { timeZone: getTZ(), hour: 'numeric', hourCycle: 'h23' }).format(new Date()))
   if (hour < 5) return todayISO()
   const d = new Date(`${todayISO()}T12:00:00Z`)
   d.setUTCDate(d.getUTCDate() + 1)

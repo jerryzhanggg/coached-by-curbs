@@ -3,7 +3,7 @@ import type { Week } from './weeks'
 import type { Boost } from '../space/Scene'
 import { todayISO } from './format'
 
-type PlanetKey = 'log' | 'progress' | 'lifts' | 'training' | 'meals' | 'targets'
+type PlanetKey = 'log' | 'progress' | 'lifts' | 'training' | 'meals'
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 const daysBetween = (a: string, b: string) => Math.round((new Date(`${b}T12:00:00Z`).getTime() - new Date(`${a}T12:00:00Z`).getTime()) / 864e5)
