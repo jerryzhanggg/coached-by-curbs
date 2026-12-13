@@ -10,6 +10,8 @@ const FIELDS: Field[] = [
   { key: 'date', label: 'Date', type: 'date' },
   { key: 'weight_lb', label: 'Weight (lb)', type: 'number', step: '0.1', placeholder: '150.2' },
   { key: 'steps', label: 'Steps', type: 'number', step: '1', placeholder: '20000' },
+  { key: 'cardio_pre_min', label: 'Cardio before lifting (min)', type: 'number', step: '1', placeholder: '10' },
+  { key: 'cardio_post_min', label: 'Cardio after lifting (min)', type: 'number', step: '1', placeholder: '10' },
   { key: 'bed_time', label: 'Fell asleep', type: 'time' },
   { key: 'wake_time', label: 'Woke up', type: 'time' },
   { key: 'waist_in', label: 'Waist (in)', type: 'number', step: '0.01', placeholder: '27.05' },
@@ -38,6 +40,8 @@ const toValues = (r: Partial<LogRow>): Values => ({
   date: r.date ?? todayISO(),
   weight_lb: str(r.weight_lb),
   steps: str(r.steps),
+  cardio_pre_min: str(r.cardio_pre_min),
+  cardio_post_min: str(r.cardio_post_min),
   bed_time: r.bed_time ?? '',
   wake_time: r.wake_time ?? '',
   sleep_h: str(r.sleep_h),
@@ -50,6 +54,8 @@ const toRow = (v: Values) => ({
   date: String(v.date),
   weight_lb: numOrNull(v.weight_lb),
   steps: numOrNull(v.steps),
+  cardio_pre_min: numOrNull(v.cardio_pre_min),
+  cardio_post_min: numOrNull(v.cardio_post_min),
   bed_time: textOrNull(v.bed_time),
   wake_time: textOrNull(v.wake_time),
   sleep_h: sleepHours(v.bed_time, v.wake_time) ?? numOrNull(v.sleep_h),
@@ -59,6 +65,8 @@ const toRow = (v: Values) => ({
 })
 
 const SLEEP_FIELDS: Field[] = [
+  { key: 'cardio_pre_min', label: 'Cardio before lifting (min)', type: 'number', step: '1', placeholder: '10' },
+  { key: 'cardio_post_min', label: 'Cardio after lifting (min)', type: 'number', step: '1', placeholder: '10' },
   { key: 'bed_time', label: 'Fell asleep', type: 'time' },
   { key: 'wake_time', label: 'Woke up (fill in tomorrow morning)', type: 'time' },
 ]
@@ -117,7 +125,7 @@ export default function Log() {
               <div>
                 <p className="font-semibold">{niceDate(r.date, true)}</p>
                 <p className="text-xs text-dim">
-                  {[r.steps !== null && `${fmtInt(r.steps)} steps`, r.kcal_in != null && `${fmtInt(r.kcal_in)} kcal`, r.sleep_h !== null ? `${fmt(r.sleep_h)} h sleep` : r.bed_time && `asleep ${clock(r.bed_time)}`, r.waist_in !== null && `${fmt(r.waist_in, 2)} in waist`, r.note].filter(Boolean).join(' · ') || 'Weight only'}
+                  {[r.steps !== null && `${fmtInt(r.steps)} steps`, r.kcal_in != null && `${fmtInt(r.kcal_in)} kcal`, (r.cardio_pre_min || r.cardio_post_min) && `cardio ${r.cardio_pre_min ?? 0}+${r.cardio_post_min ?? 0} min`, r.sleep_h !== null ? `${fmt(r.sleep_h)} h sleep` : r.bed_time && `asleep ${clock(r.bed_time)}`, r.waist_in !== null && `${fmt(r.waist_in, 2)} in waist`, r.note].filter(Boolean).join(' · ') || 'Weight only'}
                 </p>
               </div>
               <div className="flex items-center gap-2">

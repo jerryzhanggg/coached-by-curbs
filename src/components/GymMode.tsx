@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Check, ChevronLeft, ChevronRight, Minus, Play, Plus, SkipForward, Timer, X } from 'lucide-react'
+import { Bike, Check, ChevronLeft, ChevronRight, Minus, Play, Plus, SkipForward, Timer, X } from 'lucide-react'
 import { must, supabase } from '../lib/supabase'
 import type { Lift, LiftSet } from '../lib/supabase'
 import { todayISO } from '../lib/format'
@@ -168,6 +168,8 @@ export function GymMode({ lifts, sets, onClose, onSaved }: { lifts: Lift[]; sets
           <X size={20} />
         </button>
       </div>
+
+      <CardioBar />
 
       {/* progress through the session */}
       <div className="flex gap-1 px-4">
@@ -337,6 +339,82 @@ function Stepper({ label, value, step, placeholder, onChange }: { label: string;
       <button type="button" aria-label={`More ${label}`} onClick={() => bump(step)} className="grid h-12 w-9 shrink-0 place-items-center text-dim">
         <Plus size={16} />
       </button>
+    </div>
+  )
+}
+
+const CARDIO_MIN = 10
+type CardioKey = 'cardio_pre_min' | 'cardio_post_min'
+
+/** 10 min cardio before and after lifting: tap to start a timer; it saves the minutes to today's log. */
+function CardioBar() {
+  const [done, setDone] = useState<Record<CardioKey, number | null>>({ cardio_pre_min: null, cardio_post_min: null })
+  const [run, setRun] = useState<{ key: CardioKey; start: number } | null>(null)
+  const [now, setNow] = useState(Date.now())
+
+  useEffect(() => {
+    void supabase
+      .from('daily_log')
+      .select('cardio_pre_min, cardio_post_min')
+      .eq('date', todayISO())
+      .then(({ data }) => {
+        const r = (data as { cardio_pre_min: number | null; cardio_post_min: number | null }[] | null)?.[0]
+        if (r) setDone({ cardio_pre_min: r.cardio_pre_min, cardio_post_min: r.cardio_post_min })
+      })
+  }, [])
+
+  async function save(key: CardioKey, min: number) {
+    setDone((d) => ({ ...d, [key]: min }))
+    await supabase.from('daily_log').upsert({ date: todayISO(), [key]: min }, { onConflict: 'date' })
+  }
+
+  useEffect(() => {
+    if (!run) return
+    const id = setInterval(() => {
+      const t = Date.now()
+      setNow(t)
+      if (t - run.start >= CARDIO_MIN * 60000) {
+        playRestDone()
+        void save(run.key, CARDIO_MIN)
+        setRun(null)
+      }
+    }, 250)
+    return () => clearInterval(id)
+  }, [run])
+
+  const chip = (key: CardioKey, label: string) => {
+    const mins = done[key]
+    const running = run?.key === key
+    const left = running ? Math.max(0, CARDIO_MIN * 60 - Math.floor((now - run.start) / 1000)) : 0
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          if (running) {
+            // stopping early still counts the minutes you did
+            const m = Math.max(1, Math.round((Date.now() - run.start) / 60000))
+            void save(key, m)
+            setRun(null)
+          } else if (mins) void save(key, 0).then(() => setDone((d) => ({ ...d, [key]: null })))
+          else {
+            setNow(Date.now())
+            setRun({ key, start: Date.now() })
+          }
+        }}
+        className={`flex flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold tabular-nums ${
+          mins ? 'bg-mint/15 text-mint' : running ? 'border border-mint/50 text-mint' : 'border border-line text-dim'
+        }`}
+      >
+        {mins ? <Check size={14} /> : <Bike size={14} />}
+        {mins ? `${label} · ${mins} min` : running ? `${label} ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} · stop` : `${label} ${CARDIO_MIN} min`}
+      </button>
+    )
+  }
+
+  return (
+    <div className="flex gap-2 px-4 pb-2">
+      {chip('cardio_pre_min', 'Warm-up')}
+      {chip('cardio_post_min', 'Cool-down')}
     </div>
   )
 }
