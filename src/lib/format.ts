@@ -16,12 +16,6 @@ export function setTZ(tz: string | null | undefined) {
 }
 export const getTZ = () => TZ
 
-/** Minutes after midnight right now, in the user's time zone. */
-export function nowMinutes() {
-  const p = new Intl.DateTimeFormat('en-US', { timeZone: TZ, hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(new Date())
-  const g = (t: string) => Number(p.find((x) => x.type === t)?.value ?? 0)
-  return g('hour') * 60 + g('minute')
-}
 
 /** Today's date in New York, as YYYY-MM-DD. */
 export function todayISO(): string {

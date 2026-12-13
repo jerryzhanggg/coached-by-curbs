@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { must, supabase } from '../lib/supabase'
 import type { Session, SplitDay } from '../lib/supabase'
 import { fmtInt } from '../lib/format'
-import { REST, ROUTINE_TEMPLATES, SPLIT_TEMPLATES, WEEK, starterTargets } from '../lib/plan'
+import { REST, SPLIT_TEMPLATES, WEEK, starterTargets } from '../lib/plan'
 import { saveSettings, settings } from '../lib/settings'
 import { FieldInput, GlowButton, PageTitle } from '../components/ui'
 import type { Field, Values } from '../components/ui'
@@ -31,10 +31,6 @@ export default function Setup() {
     sex: 'Male',
     goal: GOALS.find((g) => g[1] === s.goal)?.[0] ?? GOALS[0][0],
     steps: String(s.step_goal ?? 10000),
-    routine: 'School day',
-    wake: '07:00',
-    gym: '17:30',
-    do_routine: !s.onboarded,
     split: Object.keys(SPLIT_TEMPLATES)[0],
     do_split: !s.onboarded,
     do_targets: !s.onboarded,
@@ -70,12 +66,6 @@ export default function Setup() {
     setBusy(true)
     try {
       await saveSettings({ tz: String(v.tz), height_in: heightIn ? Math.round(heightIn * 10) / 10 : s.height_in, goal, step_goal: Number(v.steps) || null, onboarded: true })
-
-      if (v.do_routine) {
-        const rows = ROUTINE_TEMPLATES[String(v.routine)](String(v.wake || '07:00'), String(v.gym || '17:30')).map((r, i) => ({ ...r, sort_order: i + 1 }))
-        must(await supabase.from('routine_blocks').delete().gt('id', 0))
-        must(await supabase.from('routine_blocks').insert(rows))
-      }
 
       if (est && v.do_targets) {
         const t = est
@@ -184,21 +174,6 @@ export default function Setup() {
 
       {Section({
         n: 3,
-        title: 'Your day',
-        children: (
-          <>
-            {f({ key: 'routine', label: 'Routine template', type: 'select', options: Object.keys(ROUTINE_TEMPLATES) })}
-            <div className="grid grid-cols-2 gap-2">
-              {f({ key: 'wake', label: 'Wake time', type: 'time' })}
-              {f({ key: 'gym', label: 'Workout time', type: 'time' })}
-            </div>
-            {f({ key: 'do_routine', label: 'Replace my routine with this template', type: 'checkbox' })}
-          </>
-        ),
-      })}
-
-      {Section({
-        n: 4,
         title: 'Training split',
         children: (
           <>

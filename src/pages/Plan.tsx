@@ -1,26 +1,23 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { Clock, Plus, RefreshCw, Settings2 } from 'lucide-react'
+import { Plus, RefreshCw, Settings2 } from 'lucide-react'
 import { must, supabase } from '../lib/supabase'
-import type { Food, LogRow, MealItem, MealTiming, RoutineBlock, Session, SplitDay, Target } from '../lib/supabase'
+import type { Food, LogRow, MealItem, Session, SplitDay, Target } from '../lib/supabase'
 import { fmtInt, todayISO, todayName } from '../lib/format'
-import { WEEK, dayTypeTrains, isTrainingDay, macrosOf, orderedTypes, resolveDay, swapsFor, timingLabel } from '../lib/plan'
+import { macrosOf, orderedTypes, swapsFor } from '../lib/plan'
 import { EditSheet, GlowButton, Loading, PageTitle, Segmented, numOrNull, str, textOrNull, useData } from '../components/ui'
-import { DayTimeline, MealTimingSheet, RoutineEditor } from './PlanTimeline'
 import { Training } from './PlanTraining'
 import { Foods } from './PlanFoods'
 
 type Tab = 'training' | 'meals' | 'targets' | 'foods'
 
 async function load() {
-  const [split, meals, targets, today, blocks, timing, foods, sessions] = await Promise.all([
+  const [split, meals, targets, today, foods, sessions] = await Promise.all([
     supabase.from('training_split').select('*').order('sort_order'),
     supabase.from('meal_items').select('*').order('sort_order'),
     supabase.from('targets').select('*'),
     supabase.from('daily_log').select('*').eq('date', todayISO()),
-    supabase.from('routine_blocks').select('*').order('sort_order'),
-    supabase.from('meal_timing').select('*'),
     supabase.from('foods').select('*').order('name'),
     supabase.from('sessions').select('*').order('sort_order'),
   ])
@@ -29,8 +26,6 @@ async function load() {
     meals: must<MealItem[]>(meals),
     targets: must<Target[]>(targets),
     today: ((today.data ?? [])[0] ?? null) as LogRow | null,
-    blocks: must<RoutineBlock[]>(blocks),
-    timing: must<MealTiming[]>(timing),
     foods: must<Food[]>(foods),
     sessions: must<Session[]>(sessions),
   }
@@ -120,12 +115,9 @@ function MacroRow({ rows }: { rows: { label: string; got: number | null | undefi
 }
 
 function Meals({ data, types, todayType, reload }: { data: Data; types: string[]; todayType: string; reload: () => void }) {
-  const { meals, targets, split, today, blocks, timing, foods } = data
+  const { meals, targets, today, foods } = data
   const [day, setDay] = useState<string>(todayType)
-  const [view, setView] = useState<'timeline' | 'meals'>('timeline')
   const [editing, setEditing] = useState<Partial<MealItem> | null>(null)
-  const [when, setWhen] = useState<{ dayType: string; meal: string; timing?: MealTiming } | null>(null)
-  const [routine, setRoutine] = useState(false)
   const rows = meals.filter((m) => m.day_type === day)
   const groups: { name: string; items: MealItem[] }[] = []
   for (const r of rows) {
@@ -136,46 +128,17 @@ function Meals({ data, types, todayType, reload }: { data: Data; types: string[]
   }
   const target = targets.find((t) => t.day_type === day)
   const isToday = day === todayType
-  // which weekday to show the routine for: today, or the first day of the week that uses this day type
-  const weekday = isToday ? todayName() : (split.find((d) => d.carb_day === day)?.day ?? todayName())
-  const training = isToday ? isTrainingDay(split, weekday) : dayTypeTrains(split, day)
-  const resolved = resolveDay(blocks, weekday, training)
-  const workout = training ? (split.find((d) => d.day === weekday)?.workout ?? null) : null
-  const timingFor = (meal: string) => timing.find((t) => t.day_type === day && t.meal === meal)
 
   return (
     <>
       <Segmented<string> value={day} onChange={setDay} options={types.map((d) => ({ value: d, label: d === todayType ? `${d} •` : d }))} />
       {isToday && <Intake today={today} target={target} />}
-      <Segmented<'timeline' | 'meals'>
-        value={view}
-        onChange={setView}
-        options={[
-          { value: 'timeline', label: 'Day timeline' },
-          { value: 'meals', label: 'Meal cards' },
-        ]}
-      />
-      {view === 'timeline' && (
-        <>
-          <DayTimeline groups={groups} dayType={day} day={resolved} weekday={weekday} workout={workout} timing={timing} />
-          {routine ? (
-            <RoutineEditor blocks={blocks} reload={reload} />
-          ) : (
-            <div className="flex justify-center">
-              <button type="button" onClick={() => setRoutine(true)} className="inline-flex items-center gap-1.5 rounded-full border border-line px-4 py-2 text-sm font-semibold text-dim hover:text-text">
-                <Clock size={15} /> Edit my routine
-              </button>
-            </div>
-          )}
-        </>
-      )}
-      {view === 'meals' && (
+      {(
         <>
           <div className="space-y-3 lg:grid lg:grid-cols-2 lg:items-start lg:gap-3 lg:space-y-0">
             {groups.map((g, i) => {
               const [title, sub] = g.name.includes(':') ? [g.name.slice(0, g.name.indexOf(':')), g.name.slice(g.name.indexOf(':') + 1).trim()] : [g.name, '']
               const m = macrosOf(g.items, foods)
-              const t = timingFor(g.name)
               return (
                 <motion.section key={g.name} className="card" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04 }}>
                   <div className="flex items-center gap-3 border-b border-line px-4 py-3">
@@ -183,13 +146,10 @@ function Meals({ data, types, todayType, reload }: { data: Data; types: string[]
                     <div className="min-w-0 flex-1">
                       <p className="font-semibold">{title}</p>
                       {sub && <p className="text-xs text-dim">{sub}</p>}
-                      <button type="button" onClick={() => setWhen({ dayType: day, meal: g.name, timing: t })} className="mt-0.5 inline-flex items-center gap-1 text-xs text-mint">
-                        <Clock size={11} /> {t ? timingLabel(t.anchor, t.offset_min, t.clock) : 'Set a time'}
-                      </button>
                     </div>
                     <span className="shrink-0 text-right text-xs tabular-nums text-dim">
-                      <span className="block font-semibold text-text">{fmtInt(m.kcal)} kcal</span>
-                      {fmtInt(m.protein)}P
+                      <span className="block font-semibold text-text">{m.missing.length ? "—" : fmtInt(m.kcal)} kcal</span>
+                      {m.missing.length ? "—" : fmtInt(m.protein)}P
                     </span>
                   </div>
                   <ul className="divide-y divide-line">
@@ -261,7 +221,6 @@ function Meals({ data, types, todayType, reload }: { data: Data; types: string[]
             : undefined
         }
       />
-      <MealTimingSheet target={when} onClose={() => setWhen(null)} reload={reload} />
     </>
   )
 }
@@ -339,7 +298,6 @@ function Targets({ data, reload }: { data: Data; reload: () => void }) {
             if (name !== old) {
               // rename everywhere the day type is used
               must(await supabase.from('meal_items').update({ day_type: name }).eq('day_type', old))
-              must(await supabase.from('meal_timing').update({ day_type: name }).eq('day_type', old))
               must(await supabase.from('training_split').update({ carb_day: name }).eq('carb_day', old))
             }
           } else {
@@ -354,7 +312,6 @@ function Targets({ data, reload }: { data: Data; reload: () => void }) {
                 const t = editing.day_type as string
                 if (split.some((d) => d.carb_day === t)) throw new Error(`Still used on ${usedOn(t).join(', ')}. Change those days on the Training tab first.`)
                 must(await supabase.from('meal_items').delete().eq('day_type', t))
-                must(await supabase.from('meal_timing').delete().eq('day_type', t))
                 must(await supabase.from('targets').delete().eq('day_type', t))
                 reload()
               }
@@ -365,4 +322,3 @@ function Targets({ data, reload }: { data: Data; reload: () => void }) {
   )
 }
 
-export { WEEK }
