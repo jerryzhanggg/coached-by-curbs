@@ -12,8 +12,50 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="ACRT" />
     <title>ACRT · Coached by Curbs</title>
+    <style>
+      /* Loading screen: drawn by the browser before the app's code arrives, removed once data is ready */
+      html, body { background: #000; }
+      #splash { position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; background: radial-gradient(60% 45% at 50% 46%, rgba(159,245,208,0.10), rgba(0,0,0,0) 70%), #000; transition: opacity .45s ease, visibility .45s; }
+      #splash.out { opacity: 0; visibility: hidden; }
+      #splash .mark { width: 132px; height: 132px; animation: sp-in .7s cubic-bezier(.2,.8,.2,1) both; }
+      #splash .glow { transform-origin: 60px 60px; animation: sp-pulse 2.4s ease-in-out infinite; }
+      #splash .ring { stroke-dasharray: 24 140; animation: sp-orbit 1.6s linear infinite; }
+      #splash .word { font-family: 'Archivo Variable', ui-sans-serif, system-ui, sans-serif; font-stretch: 125%; font-weight: 800; letter-spacing: .32em; padding-left: .32em; font-size: 22px; color: #e9eef0; animation: sp-in .7s .15s cubic-bezier(.2,.8,.2,1) both; }
+      #splash .bar { width: 120px; height: 2px; border-radius: 2px; background: rgba(255,255,255,.08); overflow: hidden; animation: sp-in .7s .3s both; }
+      #splash .bar::after { content: ''; display: block; width: 40%; height: 100%; border-radius: 2px; background: linear-gradient(90deg, transparent, #9ff5d0, transparent); animation: sp-bar 1.2s ease-in-out infinite; }
+      @keyframes sp-in { from { opacity: 0; transform: translateY(8px) scale(.96); } to { opacity: 1; transform: none; } }
+      @keyframes sp-pulse { 0%, 100% { opacity: .35; transform: scale(.96); } 50% { opacity: .7; transform: scale(1.06); } }
+      @keyframes sp-orbit { to { stroke-dashoffset: -164; } }
+      @keyframes sp-bar { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+      @media (prefers-reduced-motion: reduce) { #splash * { animation-duration: 0s !important; animation-iteration-count: 1 !important; } }
+    </style>
   </head>
   <body>
+    <div id="splash" role="status" aria-label="Loading ACRT">
+      <svg class="mark" viewBox="0 0 120 120" aria-hidden="true">
+        <defs>
+          <clipPath id="sp-front"><rect x="-60" y="0" width="120" height="30" /></clipPath>
+          <filter id="sp-blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4" /></filter>
+          <linearGradient id="sp-disk" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="#3FD9A0" stop-opacity="0.2" /><stop offset="0.3" stop-color="#9FF5D0" /><stop offset="0.55" stop-color="#FFFFFF" /><stop offset="0.8" stop-color="#C9CED6" /><stop offset="1" stop-color="#6E747C" stop-opacity="0.4" />
+          </linearGradient>
+        </defs>
+        <g transform="translate(60 60)">
+          <circle class="glow" cx="0" cy="0" r="34" fill="#9FF5D0" filter="url(#sp-blur)" style="transform-origin: 0 0" />
+          <!-- light travelling round the disk: the back half passes behind the black hole, the front half in front -->
+          <g transform="rotate(-14)"><ellipse class="ring" rx="52" ry="13" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" opacity="0.6" /></g>
+          <circle r="28" fill="#000" stroke="#CFFBEA" stroke-width="1.5" />
+          <g transform="rotate(-14)">
+            <path d="M-52,0 A52,13 0 0 1 52,0" fill="none" stroke="url(#sp-disk)" stroke-width="4" opacity="0.7" />
+            <path d="M-52,0 A52,13 0 0 0 52,0" fill="none" stroke="#000" stroke-width="10" />
+            <path d="M-52,0 A52,13 0 0 0 52,0" fill="none" stroke="url(#sp-disk)" stroke-width="5" stroke-linecap="round" />
+            <ellipse class="ring" rx="52" ry="13" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" opacity="0.95" clip-path="url(#sp-front)" />
+          </g>
+        </g>
+      </svg>
+      <div class="word">ACRT</div>
+      <div class="bar"></div>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

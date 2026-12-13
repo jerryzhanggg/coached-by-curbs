@@ -16,6 +16,7 @@ import Lifts from './pages/Lifts'
 import Plan from './pages/Plan'
 import Setup from './pages/Setup'
 import { loadSettings } from './lib/settings'
+import { hideSplash } from './lib/splash'
 
 const TABS = [
   { to: '/', label: 'Home', icon: House },
@@ -28,7 +29,10 @@ const TABS = [
 export default function App() {
   const [session, setSession] = useState<Session | null | undefined>(undefined)
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => setSession(data.session))
+    supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session)
+      if (!data.session) hideSplash()
+    })
     const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s))
     return () => data.subscription.unsubscribe()
   }, [])
@@ -57,6 +61,7 @@ function Shell() {
     loadSettings()
       .then((s) => setReady({ onboarded: s.onboarded }))
       .catch(() => setReady({ onboarded: true }))
+      .finally(hideSplash)
   }, [])
   if (!ready) return null
   if (!ready.onboarded && location.pathname !== '/setup') return <Navigate to="/setup" replace />
