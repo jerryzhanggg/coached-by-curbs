@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Plus } from 'lucide-react'
+import { Plus, Search } from 'lucide-react'
+import { FoodSearch } from '../components/FoodSearch'
 import { must, supabase } from '../lib/supabase'
 import type { Food, MealItem } from '../lib/supabase'
 import { fmt, fmtInt } from '../lib/format'
@@ -14,6 +15,7 @@ import { EditSheet, GlowButton, numOrNull, str, textOrNull } from '../components
 /** Food library: macros per 1 of the amount you use in meals (per gram, per banana…), grouped into swap groups. */
 export function Foods({ foods, meals, reload }: { foods: Food[]; meals: MealItem[]; reload: () => void }) {
   const [editing, setEditing] = useState<Partial<Food> | null>(null)
+  const [searching, setSearching] = useState(false)
   const groups = [...new Set(foods.map((f) => f.swap_group ?? 'No swap group'))].sort((a, b) => (a === 'No swap group' ? 1 : b === 'No swap group' ? -1 : a.localeCompare(b)))
   const missing = foods.filter((f) => f.kcal === null)
   const groupNames = [...new Set(foods.map((f) => f.swap_group).filter((g): g is string => Boolean(g)))]
@@ -56,11 +58,15 @@ export function Foods({ foods, meals, reload }: { foods: Food[]; meals: MealItem
           </section>
         ))}
       </div>
-      <div className="flex justify-center pt-1">
-        <GlowButton onClick={() => setEditing({})}>
-          <Plus size={16} /> Add food
+      <div className="flex justify-center gap-2 pt-1">
+        <GlowButton onClick={() => setSearching(true)}>
+          <Search size={16} /> Find a food
         </GlowButton>
+        <button type="button" onClick={() => setEditing({})} className="inline-flex items-center gap-1.5 rounded-full border border-line px-4 py-2 text-sm font-semibold text-dim hover:text-text">
+          <Plus size={15} /> Add by hand
+        </button>
       </div>
+      <FoodSearch open={searching} foods={foods} onClose={() => setSearching(false)} onSaved={() => { setSearching(false); reload() }} />
       <p className="hidden text-center text-xs text-dim sm:block">Foods in the same swap group show up as swap options on your meal cards.</p>
 
       <EditSheet
