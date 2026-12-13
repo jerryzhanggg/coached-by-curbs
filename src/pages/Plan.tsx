@@ -141,27 +141,12 @@ function Meals({ data, types, todayType, reload }: { data: Data; types: string[]
   const training = isToday ? isTrainingDay(split, weekday) : dayTypeTrains(split, day)
   const resolved = resolveDay(blocks, weekday, training)
   const workout = training ? (split.find((d) => d.day === weekday)?.workout ?? null) : null
-  const total = macrosOf(rows, foods)
   const timingFor = (meal: string) => timing.find((t) => t.day_type === day && t.meal === meal)
 
   return (
     <>
       <Segmented<string> value={day} onChange={setDay} options={types.map((d) => ({ value: d, label: d === todayType ? `${d} •` : d }))} />
       {isToday && <Intake today={today} target={target} />}
-      <section className="card px-4 py-3">
-        <div className="mb-2 flex items-center justify-between">
-          <p className="text-sm font-semibold">This plan adds up to</p>
-          {total.missing.length > 0 && <span className="text-xs text-dim">{total.missing.length} food{total.missing.length > 1 ? 's' : ''} missing macros</span>}
-        </div>
-        <MacroRow
-          rows={[
-            { label: 'kcal', got: total.kcal, goal: target?.kcal },
-            { label: 'Protein', got: total.protein, goal: target?.protein_g },
-            { label: 'Carbs', got: total.carbs, goal: target?.carbs_g },
-            { label: 'Fat', got: total.fat, goal: target?.fat_g },
-          ]}
-        />
-      </section>
       <Segmented<'timeline' | 'meals'>
         value={view}
         onChange={setView}
