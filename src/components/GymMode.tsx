@@ -154,7 +154,7 @@ export function GymMode({ lifts, sets, sessions, split, onClose, onSaved }: { li
         </button>
       </div>
 
-      <CardioBar />
+      <CardioBar items={[{ key: 'cardio_pre_min', label: 'Warm-up', minutes: 10 }, { key: 'cardio_post_min', label: 'Cool-down', minutes: 10 }]} />
 
       {/* progress through the session */}
       <div className="flex gap-1 px-4">
@@ -328,29 +328,30 @@ function Stepper({ label, value, step, placeholder, onChange }: { label: string;
   )
 }
 
-const CARDIO_MIN = 10
-type CardioKey = 'cardio_pre_min' | 'cardio_post_min'
+export type CardioKey = 'cardio_am_min' | 'cardio_pre_min' | 'cardio_post_min'
+export type CardioItem = { key: CardioKey; label: string; minutes: number }
 
-/** 10 min cardio before and after lifting: tap to start a timer; it saves the minutes to today's log. */
-function CardioBar() {
-  const [done, setDone] = useState<Record<CardioKey, number | null>>({ cardio_pre_min: null, cardio_post_min: null })
-  const [run, setRun] = useState<{ key: CardioKey; start: number } | null>(null)
+/** Cardio you track by time: tap to start a timer; it saves the minutes to today's log. */
+export function CardioBar({ items, onSaved, className = 'px-4 pb-2' }: { items: CardioItem[]; onSaved?: () => void; className?: string }) {
+  const [done, setDone] = useState<Partial<Record<CardioKey, number | null>>>({})
+  const [run, setRun] = useState<{ key: CardioKey; start: number; minutes: number } | null>(null)
   const [now, setNow] = useState(Date.now())
 
   useEffect(() => {
     void supabase
       .from('daily_log')
-      .select('cardio_pre_min, cardio_post_min')
+      .select('cardio_am_min, cardio_pre_min, cardio_post_min')
       .eq('date', todayISO())
       .then(({ data }) => {
-        const r = (data as { cardio_pre_min: number | null; cardio_post_min: number | null }[] | null)?.[0]
-        if (r) setDone({ cardio_pre_min: r.cardio_pre_min, cardio_post_min: r.cardio_post_min })
+        const r = (data as Record<CardioKey, number | null>[] | null)?.[0]
+        if (r) setDone(r)
       })
   }, [])
 
-  async function save(key: CardioKey, min: number) {
+  async function save(key: CardioKey, min: number | null) {
     setDone((d) => ({ ...d, [key]: min }))
     await supabase.from('daily_log').upsert({ date: todayISO(), [key]: min }, { onConflict: 'date' })
+    onSaved?.()
   }
 
   useEffect(() => {
@@ -358,32 +359,32 @@ function CardioBar() {
     const id = setInterval(() => {
       const t = Date.now()
       setNow(t)
-      if (t - run.start >= CARDIO_MIN * 60000) {
+      if (t - run.start >= run.minutes * 60000) {
         playRestDone()
-        void save(run.key, CARDIO_MIN)
+        void save(run.key, run.minutes)
         setRun(null)
       }
     }, 250)
     return () => clearInterval(id)
   }, [run])
 
-  const chip = (key: CardioKey, label: string) => {
+  const chip = ({ key, label, minutes }: CardioItem) => {
     const mins = done[key]
     const running = run?.key === key
-    const left = running ? Math.max(0, CARDIO_MIN * 60 - Math.floor((now - run.start) / 1000)) : 0
+    const left = running ? Math.max(0, minutes * 60 - Math.floor((now - run.start) / 1000)) : 0
     return (
       <button
+        key={key}
         type="button"
         onClick={() => {
           if (running) {
             // stopping early still counts the minutes you did
-            const m = Math.max(1, Math.round((Date.now() - run.start) / 60000))
-            void save(key, m)
+            void save(key, Math.max(1, Math.round((Date.now() - run.start) / 60000)))
             setRun(null)
-          } else if (mins) void save(key, 0).then(() => setDone((d) => ({ ...d, [key]: null })))
+          } else if (mins) void save(key, null)
           else {
             setNow(Date.now())
-            setRun({ key, start: Date.now() })
+            setRun({ key, start: Date.now(), minutes })
           }
         }}
         className={`flex flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold tabular-nums ${
@@ -391,15 +392,10 @@ function CardioBar() {
         }`}
       >
         {mins ? <Check size={14} /> : <Bike size={14} />}
-        {mins ? `${label} · ${mins} min` : running ? `${label} ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} · stop` : `${label} ${CARDIO_MIN} min`}
+        {mins ? `${label} · ${mins} min` : running ? `${label} ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} · stop` : `${label} ${minutes} min`}
       </button>
     )
   }
 
-  return (
-    <div className="flex gap-2 px-4 pb-2">
-      {chip('cardio_pre_min', 'Warm-up')}
-      {chip('cardio_post_min', 'Cool-down')}
-    </div>
-  )
+  return <div className={`flex gap-2 ${className}`}>{items.map(chip)}</div>
 }

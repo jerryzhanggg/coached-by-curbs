@@ -23,6 +23,7 @@ export type LogRow = {
   carbs_in?: number | null
   fat_in?: number | null
   intake_synced_at?: string | null
+  cardio_am_min?: number | null
   cardio_pre_min?: number | null
   cardio_post_min?: number | null
   bed_time: string | null

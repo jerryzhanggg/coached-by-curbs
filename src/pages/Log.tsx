@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Camera, Moon } from 'lucide-react'
+import { CardioBar } from '../components/GymMode'
 import { must, supabase } from '../lib/supabase'
 import type { LogRow } from '../lib/supabase'
 import { fmt, fmtInt, getTZ, niceDate, todayISO } from '../lib/format'
@@ -10,6 +11,7 @@ const FIELDS: Field[] = [
   { key: 'date', label: 'Date', type: 'date' },
   { key: 'weight_lb', label: 'Weight (lb)', type: 'number', step: '0.1', placeholder: '150.2' },
   { key: 'steps', label: 'Steps', type: 'number', step: '1', placeholder: '20000' },
+  { key: 'cardio_am_min', label: 'Morning cardio (min)', type: 'number', step: '1', placeholder: '20' },
   { key: 'cardio_pre_min', label: 'Cardio before lifting (min)', type: 'number', step: '1', placeholder: '10' },
   { key: 'cardio_post_min', label: 'Cardio after lifting (min)', type: 'number', step: '1', placeholder: '10' },
   { key: 'bed_time', label: 'Fell asleep', type: 'time' },
@@ -40,6 +42,7 @@ const toValues = (r: Partial<LogRow>): Values => ({
   date: r.date ?? todayISO(),
   weight_lb: str(r.weight_lb),
   steps: str(r.steps),
+  cardio_am_min: str(r.cardio_am_min),
   cardio_pre_min: str(r.cardio_pre_min),
   cardio_post_min: str(r.cardio_post_min),
   bed_time: r.bed_time ?? '',
@@ -54,6 +57,7 @@ const toRow = (v: Values) => ({
   date: String(v.date),
   weight_lb: numOrNull(v.weight_lb),
   steps: numOrNull(v.steps),
+  cardio_am_min: numOrNull(v.cardio_am_min),
   cardio_pre_min: numOrNull(v.cardio_pre_min),
   cardio_post_min: numOrNull(v.cardio_post_min),
   bed_time: textOrNull(v.bed_time),
@@ -65,6 +69,7 @@ const toRow = (v: Values) => ({
 })
 
 const SLEEP_FIELDS: Field[] = [
+  { key: 'cardio_am_min', label: 'Morning cardio (min)', type: 'number', step: '1', placeholder: '20' },
   { key: 'cardio_pre_min', label: 'Cardio before lifting (min)', type: 'number', step: '1', placeholder: '10' },
   { key: 'cardio_post_min', label: 'Cardio after lifting (min)', type: 'number', step: '1', placeholder: '10' },
   { key: 'bed_time', label: 'Fell asleep', type: 'time' },
@@ -113,6 +118,7 @@ export default function Log() {
       >
         Daily log
       </PageTitle>
+      <CardioBar items={[{ key: 'cardio_am_min', label: 'Morning cardio', minutes: 20 }]} onSaved={reload} className="mb-3" />
       <ul className="space-y-2 lg:grid lg:grid-cols-2 lg:gap-2 lg:space-y-0">
         {data.map((r) => (
           <li key={r.id}>
@@ -125,7 +131,7 @@ export default function Log() {
               <div>
                 <p className="font-semibold">{niceDate(r.date, true)}</p>
                 <p className="text-xs text-dim">
-                  {[r.steps !== null && `${fmtInt(r.steps)} steps`, r.kcal_in != null && `${fmtInt(r.kcal_in)} kcal`, (r.cardio_pre_min || r.cardio_post_min) && `cardio ${r.cardio_pre_min ?? 0}+${r.cardio_post_min ?? 0} min`, r.sleep_h !== null ? `${fmt(r.sleep_h)} h sleep` : r.bed_time && `asleep ${clock(r.bed_time)}`, r.waist_in !== null && `${fmt(r.waist_in, 2)} in waist`, r.note].filter(Boolean).join(' · ') || 'Weight only'}
+                  {[r.steps !== null && `${fmtInt(r.steps)} steps`, r.kcal_in != null && `${fmtInt(r.kcal_in)} kcal`, (r.cardio_am_min || r.cardio_pre_min || r.cardio_post_min) && `cardio ${(r.cardio_am_min ?? 0) + (r.cardio_pre_min ?? 0) + (r.cardio_post_min ?? 0)} min`, r.sleep_h !== null ? `${fmt(r.sleep_h)} h sleep` : r.bed_time && `asleep ${clock(r.bed_time)}`, r.waist_in !== null && `${fmt(r.waist_in, 2)} in waist`, r.note].filter(Boolean).join(' · ') || 'Weight only'}
                 </p>
               </div>
               <div className="flex items-center gap-2">
